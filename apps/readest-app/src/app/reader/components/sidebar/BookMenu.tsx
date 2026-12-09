@@ -3,6 +3,7 @@ import React from 'react';
 
 import { MdCheck } from 'react-icons/md';
 import { useEnv } from '@/context/EnvContext';
+import { exportAnnotatedPdf } from '@/services/pdfExport/exportBook';
 import { useBookDataStore, useBookData, useBookConfig } from '@/store/bookDataStore';
 import { useReaderStore } from '@/store/readerStore';
 import { useLibraryStore } from '@/store/libraryStore';
@@ -35,7 +36,7 @@ const BookMenu: React.FC<BookMenuProps> = ({
   setIsDropdownOpen,
 }) => {
   const _ = useTranslation();
-  const { envConfig } = useEnv();
+  const { envConfig, appService } = useEnv();
   const { settings } = useSettingsStore();
   const { bookKeys, recreateViewer, getViewSettings, getProgress } = useReaderStore();
   const { getVisibleLibrary } = useLibraryStore();
@@ -85,6 +86,19 @@ const BookMenu: React.FC<BookMenuProps> = ({
   const handleExportAnnotations = () => {
     eventDispatcher.dispatch('export-annotations', { bookKey: sideBarBookKey });
     setIsDropdownOpen?.(false);
+  };
+  // Runs on its own after the menu closes; it reports through toasts.
+  const handleExportAnnotatedPdf = () => {
+    setIsDropdownOpen?.(false);
+    const book = bookData?.book;
+    if (!appService || !book || !sideBarBookKey) return;
+    void exportAnnotatedPdf({
+      appService,
+      book,
+      file: bookData?.file ?? null,
+      booknotes: getConfig(sideBarBookKey)?.booknotes ?? [],
+      _,
+    });
   };
   const handleImportAnnotations = () => {
     eventDispatcher.dispatch('import-annotations', { bookKey: sideBarBookKey });
@@ -335,6 +349,9 @@ const BookMenu: React.FC<BookMenuProps> = ({
       )}
       <hr aria-hidden='true' className='border-base-200 my-1' />
       <MenuItem label={_('Export Annotations')} onClick={handleExportAnnotations} />
+      {bookData?.book?.format === 'PDF' && (
+        <MenuItem label={_('Export Annotated PDF')} onClick={handleExportAnnotatedPdf} />
+      )}
       <MenuItem label={_('Import Annotations')} onClick={handleImportAnnotations} />
       <MenuItem
         label={_('Clear Annotations')}
