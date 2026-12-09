@@ -138,6 +138,15 @@ describe('InkSelectionOutline', () => {
     expect(onMove).toHaveBeenCalledWith(20, 10);
   });
 
+  it('holds the pointer for the drag, so a move over the page still reaches it', () => {
+    render(<InkSelectionOutline bounds={bounds} origin={{ left: 0, top: 0 }} movable />);
+    const el = screen.getByTestId('ink-selection');
+    const capture = vi.fn();
+    el.setPointerCapture = capture;
+    fireEvent.pointerDown(el, { clientX: 130, clientY: 85, pointerId: 5 });
+    expect(capture).toHaveBeenCalledWith(5);
+  });
+
   it('does not drag ink that cannot move', () => {
     const onMove = vi.fn();
     render(<InkSelectionOutline bounds={bounds} origin={{ left: 0, top: 0 }} onMove={onMove} />);

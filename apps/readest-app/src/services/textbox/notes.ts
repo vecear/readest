@@ -84,6 +84,9 @@ export const createTextboxNote = ({
 
 export interface TextboxPatch {
   text?: string;
+  /** Another page (section index) for the box, with `cfi` of that page. */
+  page?: number;
+  cfi?: string;
   x?: number;
   y?: number;
   w?: number;
@@ -93,13 +96,15 @@ export interface TextboxPatch {
 
 export const updateTextboxNote = (
   note: TextboxNote,
-  { text, color, ...geometry }: TextboxPatch,
+  { text, color, cfi, ...geometry }: TextboxPatch,
   now = Date.now(),
 ): TextboxNote => ({
   ...note,
+  ...(geometry.page !== undefined && { page: geometry.page + 1 }),
+  cfi: cfi ?? note.cfi,
   note: text ?? note.note,
   color: color ?? note.color,
-  box: fitBox({ ...note.box, ...geometry }),
+  box: fitBox({ ...note.box, ...geometry, page: geometry.page ?? note.box.page }),
   updatedAt: nextBooknoteStamp(note, now),
 });
 

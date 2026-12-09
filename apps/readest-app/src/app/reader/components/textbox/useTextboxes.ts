@@ -164,7 +164,15 @@ export function useTextboxes(
     [draft, liveBox, change],
   );
 
-  const move = useCallback((id: string, x: number, y: number) => patch(id, { x, y }), [patch]);
+  /** Moves a box, onto another page when `page` is given (a spread's facing page). */
+  const move = useCallback(
+    (id: string, x: number, y: number, page?: number) => {
+      if (page === undefined) return patch(id, { x, y });
+      const cfi = getView(bookKey)?.getCFI(page);
+      patch(id, { x, y, page, ...(cfi && { cfi }) });
+    },
+    [patch, getView, bookKey],
+  );
 
   /** Applies a color or size picked in the toolbar to the selected box. */
   const restyle = useCallback(

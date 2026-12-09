@@ -103,6 +103,58 @@ describe('TextboxLayer desktop selection (no tool on)', () => {
     expect(p.onSelect).toHaveBeenCalledWith('a');
   });
 
+  // The layer lets the page take the pointer with no tool on, so a mouse that
+  // outruns the box lands on the page's iframe, whose events never reach this
+  // window: the drag must hold the pointer, or it is lost and never saved.
+  it('holds the pointer for the drag, so a move over the page still reaches it', () => {
+    const p = props({ selectable: true });
+    render(<TextboxLayer {...p} />);
+    const capture = vi.fn();
+    boxEl('a').setPointerCapture = capture;
+    fireEvent.pointerDown(boxEl('a'), { clientX: 260, clientY: 460, pointerId: 7 });
+    expect(capture).toHaveBeenCalledWith(7);
+  });
+
+  it('moves only the box being dragged, not one from an earlier drag left unfinished', () => {
+    const p = props({ selectable: true, boxes: [box('a'), { ...box('b'), id: 'b' }] });
+    render(<TextboxLayer {...p} />);
+    // A drag on 'a' whose release never arrived.
+    fireEvent.pointerDown(boxEl('a'), { clientX: 260, clientY: 460 });
+    fireEvent.pointerMove(window, { clientX: 270, clientY: 480 });
+    // Then a drag on 'b'.
+    fireEvent.pointerDown(boxEl('b'), { clientX: 260, clientY: 460 });
+    fireEvent.pointerMove(window, { clientX: 320, clientY: 540 });
+    fireEvent.pointerUp(window, { clientX: 320, clientY: 540 });
+    expect(vi.mocked(p.onMove).mock.calls.map(([id]) => id)).toEqual(['b']);
+  });
+
+  it('moves a box dropped on the facing page of a spread onto that page', () => {
+    const right = { index: 3, rect: { left: 700, top: 50, width: 600, height: 800 } };
+    const p = props({ selectable: true, frames: [frame, right] });
+    render(<TextboxLayer {...p} />);
+    // 'a' sits at 0.25 of page 2: left edge at 250px; grabbed 10px in.
+    fireEvent.pointerDown(boxEl('a'), { clientX: 260, clientY: 460 });
+    fireEvent.pointerMove(window, { clientX: 820, clientY: 500 });
+    fireEvent.pointerUp(window, { clientX: 820, clientY: 500 });
+    const [id, x, y, page] = vi.mocked(p.onMove).mock.calls[0]!;
+    expect(id).toBe('a');
+    expect(page).toBe(3);
+    expect(x).toBeCloseTo((810 - 700) / 600);
+    expect(y).toBeCloseTo(0.5 + 40 / 800);
+  });
+
+  it('keeps a box on its own page while dropped there', () => {
+    const right = { index: 3, rect: { left: 700, top: 50, width: 600, height: 800 } };
+    const p = props({ selectable: true, frames: [frame, right] });
+    render(<TextboxLayer {...p} />);
+    fireEvent.pointerDown(boxEl('a'), { clientX: 260, clientY: 460 });
+    fireEvent.pointerMove(window, { clientX: 320, clientY: 540 });
+    fireEvent.pointerUp(window, { clientX: 320, clientY: 540 });
+    const [, x, , page] = vi.mocked(p.onMove).mock.calls[0]!;
+    expect(page).toBeUndefined();
+    expect(x).toBeCloseTo(0.25 + 60 / 600);
+  });
+
   it('outlines the selected box and offers its delete button', () => {
     const p = props({ selectable: true, selectedId: 'a' });
     render(<TextboxLayer {...p} />);
@@ -129,5 +181,15 @@ describe('TextboxLayer width handle', () => {
     expect(id).toBe('a');
     expect(w).toBeCloseTo(0.3 + 60 / 600);
     expect(p.onMove).not.toHaveBeenCalled();
+  });
+
+  it('holds the pointer while the edge is dragged', () => {
+    const p = props({ selectable: true, selectedId: 'a' });
+    render(<TextboxLayer {...p} />);
+    const handle = screen.getByTestId('textbox-resize-a');
+    const capture = vi.fn();
+    handle.setPointerCapture = capture;
+    fireEvent.pointerDown(handle, { clientX: 430, clientY: 460, pointerId: 3 });
+    expect(capture).toHaveBeenCalledWith(3);
   });
 });

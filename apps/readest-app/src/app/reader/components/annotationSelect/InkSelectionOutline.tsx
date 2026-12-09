@@ -2,6 +2,7 @@ import clsx from 'clsx';
 import React, { useState } from 'react';
 
 import type { PageRect } from '@/services/handwriting/coords';
+import { followPointerDrag } from './pointerDrag';
 
 /** Room (CSS px) between a stroke and its selection outline. */
 const PAD = 4;
@@ -34,24 +35,20 @@ const InkSelectionOutline: React.FC<InkSelectionOutlineProps> = ({
     const start = { x: event.clientX, y: event.clientY };
     let dragging = false;
     const delta = (e: PointerEvent) => ({ dx: e.clientX - start.x, dy: e.clientY - start.y });
-    const onPointerMove = (e: PointerEvent) => {
-      const d = delta(e);
-      if (!dragging && Math.hypot(d.dx, d.dy) < DRAG_THRESHOLD) return;
-      dragging = true;
-      setOffset(d);
-    };
-    const onPointerUp = (e: PointerEvent) => {
-      window.removeEventListener('pointermove', onPointerMove);
-      window.removeEventListener('pointerup', onPointerUp);
-      window.removeEventListener('pointercancel', onPointerUp);
-      setOffset(null);
-      if (!dragging || e.type !== 'pointerup') return;
-      const { dx, dy } = delta(e);
-      onMove?.(dx, dy);
-    };
-    window.addEventListener('pointermove', onPointerMove);
-    window.addEventListener('pointerup', onPointerUp);
-    window.addEventListener('pointercancel', onPointerUp);
+    followPointerDrag(event, {
+      onMove: (e) => {
+        const d = delta(e);
+        if (!dragging && Math.hypot(d.dx, d.dy) < DRAG_THRESHOLD) return;
+        dragging = true;
+        setOffset(d);
+      },
+      onEnd: (e) => {
+        setOffset(null);
+        if (!dragging || e?.type !== 'pointerup') return;
+        const { dx, dy } = delta(e);
+        onMove?.(dx, dy);
+      },
+    });
   };
 
   return (

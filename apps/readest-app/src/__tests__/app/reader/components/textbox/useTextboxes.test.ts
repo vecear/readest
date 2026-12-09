@@ -126,6 +126,14 @@ describe('useTextboxes', () => {
     expect(notes()[0]!.box!.fontSize).toBeCloseTo(24 / 612, 4);
   });
 
+  it('moves a box to the facing page of a spread, anchored there', () => {
+    const { result, id } = saved();
+    act(() => result.current.move(id, 0.1, 0.3, 2));
+    expect(notes()[0]!.box).toMatchObject({ page: 2, x: 0.1, y: 0.3 });
+    expect(notes()[0]!.page).toBe(3);
+    expect(notes()[0]!.cfi).toBe('epubcfi(/6/6!)');
+  });
+
   it('reports the selected box style in points, nearest offered size', () => {
     const { result, rerender, id } = saved();
     act(() => result.current.deselect());

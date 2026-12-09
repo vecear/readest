@@ -5,6 +5,7 @@ import { RiCloseLine } from 'react-icons/ri';
 import { useTranslation } from '@/hooks/useTranslation';
 import { frameAt, placeTextbox, pointOnPage, type PageFrame } from '@/services/textbox/layout';
 import type { TextboxNote } from '@/services/textbox/notes';
+import { followPointerDrag } from '../annotationSelect/pointerDrag';
 
 // A press that moves less than this (CSS px) is a tap, not a drag.
 const DRAG_THRESHOLD = 4;
@@ -28,7 +29,8 @@ interface TextboxLayerProps {
   onEdit: (id: string) => void;
   /** Ends the current edit. */
   onCommit: () => void;
-  onMove: (id: string, x: number, y: number) => void;
+  /** Moves a box; `page` is set when it was dropped on another page on screen. */
+  onMove: (id: string, x: number, y: number, page?: number) => void;
   onDelete: (id: string) => void;
   onDeselect: () => void;
   /** Scrolls or pans the page under the layer by a wheel turn (CSS px). */
@@ -134,30 +136,40 @@ const TextboxLayer: React.FC<TextboxLayerProps> = ({
     const start = { x: event.clientX, y: event.clientY };
     let dragging = false;
     const offset = (e: PointerEvent) => ({ dx: e.clientX - start.x, dy: e.clientY - start.y });
-    const onPointerMove = (e: PointerEvent) => {
-      const { dx, dy } = offset(e);
-      if (!dragging && Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
-      dragging = true;
-      setDrag({ id: box.id, dx, dy });
-    };
-    const onPointerUp = (e: PointerEvent) => {
-      window.removeEventListener('pointermove', onPointerMove);
-      window.removeEventListener('pointerup', onPointerUp);
-      window.removeEventListener('pointercancel', onPointerUp);
-      setDrag(null);
-      if (!dragging) {
-        if (e.type !== 'pointerup') return;
-        if (active) onEdit(box.id);
-        else onSelect?.(box.id);
-        return;
-      }
-      const { dx, dy } = offset(e);
-      onMove(box.id, box.box.x + dx / frame.rect.width, box.box.y + dy / frame.rect.height);
-      if (!active) onSelect?.(box.id);
-    };
-    window.addEventListener('pointermove', onPointerMove);
-    window.addEventListener('pointerup', onPointerUp);
-    window.addEventListener('pointercancel', onPointerUp);
+    followPointerDrag(event, {
+      onMove: (e) => {
+        const { dx, dy } = offset(e);
+        if (!dragging && Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
+        dragging = true;
+        setDrag({ id: box.id, dx, dy });
+      },
+      onEnd: (e) => {
+        setDrag(null);
+        if (e?.type !== 'pointerup') return;
+        if (!dragging) {
+          if (active) onEdit(box.id);
+          else onSelect?.(box.id);
+          return;
+        }
+        const { dx, dy } = offset(e);
+        // Dropped on the facing page of a spread: the box goes to that page,
+        // its corner taken from where it now is on screen.
+        const target = frameAt(frames, { x: e.clientX, y: e.clientY });
+        if (target && target.index !== frame.index) {
+          const left = frame.rect.left + box.box.x * frame.rect.width + dx;
+          const top = frame.rect.top + box.box.y * frame.rect.height + dy;
+          onMove(
+            box.id,
+            (left - target.rect.left) / target.rect.width,
+            (top - target.rect.top) / target.rect.height,
+            target.index,
+          );
+        } else {
+          onMove(box.id, box.box.x + dx / frame.rect.width, box.box.y + dy / frame.rect.height);
+        }
+        if (!active) onSelect?.(box.id);
+      },
+    });
   };
 
   const startResize = (event: React.PointerEvent, box: TextboxNote, frame: PageFrame) => {
@@ -165,20 +177,16 @@ const TextboxLayer: React.FC<TextboxLayerProps> = ({
     event.preventDefault();
     if (event.button > 0) return;
     const startX = event.clientX;
-    const onPointerMove = (e: PointerEvent) => setResizing({ id: box.id, dw: e.clientX - startX });
-    const onPointerUp = (e: PointerEvent) => {
-      window.removeEventListener('pointermove', onPointerMove);
-      window.removeEventListener('pointerup', onPointerUp);
-      window.removeEventListener('pointercancel', onPointerUp);
-      setResizing(null);
-      const dw = e.clientX - startX;
-      if (e.type === 'pointerup' && dw !== 0) {
-        onResize?.(box.id, box.box.w + dw / frame.rect.width);
-      }
-    };
-    window.addEventListener('pointermove', onPointerMove);
-    window.addEventListener('pointerup', onPointerUp);
-    window.addEventListener('pointercancel', onPointerUp);
+    followPointerDrag(event, {
+      onMove: (e) => setResizing({ id: box.id, dw: e.clientX - startX }),
+      onEnd: (e) => {
+        setResizing(null);
+        const dw = e ? e.clientX - startX : 0;
+        if (e?.type === 'pointerup' && dw !== 0) {
+          onResize?.(box.id, box.box.w + dw / frame.rect.width);
+        }
+      },
+    });
   };
 
   return (
@@ -289,6 +297,8 @@ const TextboxLayer: React.FC<TextboxLayerProps> = ({
                 aria-hidden='true'
                 className='absolute top-1/2 h-4 w-2 -translate-y-1/2 cursor-ew-resize rounded-sm'
                 style={{
+                  // Below the delete button, which covers it on a one-line box.
+                  top: 'max(50%, 20px)',
                   right: -5,
                   backgroundColor: 'color-mix(in srgb, currentColor 60%, transparent)',
                   touchAction: 'none',

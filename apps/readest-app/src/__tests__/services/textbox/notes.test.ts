@@ -95,6 +95,14 @@ describe('updateTextboxNote', () => {
     expect(moved.box!.page).toBe(3);
     expect(moved.box!.x + moved.box!.w).toBeLessThanOrEqual(1);
   });
+
+  it('moves a box onto another page, with that page number and anchor', () => {
+    const moved = updateTextboxNote(make(), { page: 4, x: 0.1, y: 0.2, cfi: 'epubcfi(/6/10!)' });
+    expect(moved.box!.page).toBe(4);
+    expect(moved.page).toBe(5);
+    expect(moved.cfi).toBe('epubcfi(/6/10!)');
+    expect(moved.box!.x).toBe(0.1);
+  });
 });
 
 describe('deleteTextboxNote', () => {
