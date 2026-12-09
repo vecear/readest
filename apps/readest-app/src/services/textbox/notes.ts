@@ -1,6 +1,7 @@
 import type { BookNote } from '@/types/book';
 import { nextBooknoteStamp } from '@/utils/booknoteStamp';
-import { DEFAULT_TEXTBOX_WIDTH, MIN_TEXTBOX_WIDTH, type TextboxBox } from './model';
+import { DEFAULT_TEXTBOX_WIDTH, type TextboxBox } from './model';
+import { fitTextboxSpan } from './width';
 
 export type TextboxNote = BookNote & { type: 'textbox'; box: TextboxBox };
 
@@ -10,17 +11,21 @@ const finite = (value: unknown): value is number =>
   typeof value === 'number' && Number.isFinite(value);
 
 /**
- * The box kept on its page: the corner inside the page, and a box near the
- * right edge narrowed to fit rather than run off it.
+ * The box kept on its page: the corner inside the page, at least a few
+ * characters wide, and a box near the right edge moved left to fit rather
+ * than narrowed (see fitTextboxSpan).
  */
 const fitBox = (box: TextboxBox): TextboxBox => {
-  const x = round(Math.min(clamp01(box.x), 1 - MIN_TEXTBOX_WIDTH));
+  const fontSize = round(clamp01(box.fontSize));
+  const { x, w } = fitTextboxSpan(box.x, box.w, fontSize);
+  // Rounded, the left edge could push the box past the page by a hair.
+  const left = round(x);
   return {
     page: box.page,
-    x,
+    x: left,
     y: round(clamp01(box.y)),
-    w: round(Math.min(Math.max(box.w, MIN_TEXTBOX_WIDTH), 1 - x)),
-    fontSize: round(clamp01(box.fontSize)),
+    w: Math.min(round(w), round(1 - left)),
+    fontSize,
   };
 };
 

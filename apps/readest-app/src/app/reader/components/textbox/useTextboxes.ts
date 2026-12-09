@@ -17,6 +17,8 @@ import {
   type TextboxPatch,
 } from '@/services/textbox/notes';
 import { fontSizeToPt, nearestPt, ptToFontSize } from '@/services/textbox/style';
+import { minTextboxWidth } from '@/services/textbox/width';
+import { useTextboxSelection } from './useTextboxSelection';
 
 export interface TextboxStyle {
   color: string;
@@ -112,11 +114,15 @@ export function useTextboxes(
     (id: string) => {
       const note = liveBox(id);
       if (!note) return;
+      // A box saved too narrow (one character a line) opens at a usable width.
+      if (note.box.w < minTextboxWidth(note.box.fontSize)) {
+        change(note, updateTextboxNote(note, {}));
+      }
       setEditText(note.note);
       setEditingId(id);
       setSelectedId(id);
     },
-    [liveBox],
+    [liveBox, change],
   );
 
   /** Ends the edit: saves the text, or drops a box left blank. */
@@ -198,6 +204,15 @@ export function useTextboxes(
 
   const deselect = useCallback(() => setSelectedId(null), []);
 
+  const selection = useTextboxSelection({
+    boxes,
+    selectedId,
+    setSelectedId,
+    patch,
+    remove,
+    pageWidthPt,
+  });
+
   const undo = useCallback(() => {
     const note = historyRef.current.undo(currentNotes());
     if (note) write(note);
@@ -224,5 +239,6 @@ export function useTextboxes(
     deselect,
     undo,
     redo,
+    ...selection,
   };
 }

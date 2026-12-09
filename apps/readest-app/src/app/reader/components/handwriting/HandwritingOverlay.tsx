@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 
 import { Insets } from '@/types/misc';
 import { eventDispatcher } from '@/utils/event';
@@ -11,6 +11,9 @@ import { HandwritingDock } from './HandwritingBars';
 import TextboxOverlay, { type TextboxOverlayHandle } from '../textbox/TextboxOverlay';
 import { useTextboxStyle } from '../textbox/useTextboxStyle';
 import type { TextboxStyle } from '../textbox/useTextboxes';
+import { useTextModeStore } from '../textbox/textModeStore';
+import { useDesktopAnnotations } from '../annotationSelect/useDesktopAnnotations';
+import InkSelectionOutline from '../annotationSelect/InkSelectionOutline';
 
 interface HandwritingOverlayProps {
   bookKey: string;
@@ -31,7 +34,18 @@ const HandwritingOverlay: React.FC<HandwritingOverlayProps> = ({ bookKey, gridIn
   // the page for typing (the BOOX one owns the panel while it is up).
   const fixedLayout = !!useBookData(bookKey)?.isFixedLayout;
   const textAvailable = fixedLayout && hw.lineAvailable !== false;
-  const [textMode, setTextMode] = useState(false);
+  const textMode = useTextModeStore((state) => !!state.modes[bookKey]);
+  const optionsRequested = useTextModeStore((state) => !!state.optionsRequests[bookKey]);
+  const setTextModeFor = useTextModeStore((state) => state.setTextMode);
+  const requestOptions = useTextModeStore((state) => state.requestOptions);
+  const setTextMode = useCallback(
+    (on: boolean) => setTextModeFor(bookKey, on),
+    [setTextModeFor, bookKey],
+  );
+  const onOptionsOpened = useCallback(
+    () => requestOptions(bookKey, false),
+    [requestOptions, bookKey],
+  );
   // New boxes take the saved style; the dock shows the selected box's own.
   const textStyle = useTextboxStyle();
   const [selectedTextStyle, setSelectedTextStyle] = useState<TextboxStyle | null>(null);
@@ -39,9 +53,33 @@ const HandwritingOverlay: React.FC<HandwritingOverlayProps> = ({ bookKey, gridIn
   const textboxRef = useRef<TextboxOverlayHandle | null>(null);
   const textActive = enabled && textMode && textAvailable;
 
+  /** Finishes the drawing as one annotation; true when it had ink. */
+  const saveDrawing = () => {
+    if (!hw.saveDrawing()) return false;
+    eventDispatcher.dispatch('toast', {
+      type: 'info',
+      timeout: 1500,
+      message: _('Drawing saved'),
+    });
+    return true;
+  };
+
+  // Desktop: pick a stroke or box with the mouse, and the keyboard shortcuts.
+  const desk = useDesktopAnnotations({
+    bookKey,
+    hw,
+    textboxRef,
+    textAvailable,
+    textActive,
+    setTextMode,
+    textSelected: selectedTextStyle !== null,
+    saveDrawing,
+  });
+  const { takePendingErase } = desk;
+
   useEffect(() => {
     if (!enabled) setTextMode(false);
-  }, [enabled]);
+  }, [enabled, setTextMode]);
 
   // Drawing is started from the header's instant annotation tools, which
   // leaves the reader's header and footer up; the dock takes their place, and
@@ -50,24 +88,47 @@ const HandwritingOverlay: React.FC<HandwritingOverlayProps> = ({ bookKey, gridIn
   useEffect(() => {
     if (!enabled) return;
     setHoveredBookKey(null);
-    setErasing(false);
-  }, [enabled, setHoveredBookKey, setErasing]);
+    setErasing(takePendingErase());
+  }, [enabled, setHoveredBookKey, setErasing, takePendingErase]);
 
   useEffect(() => {
     const onHandwritingEvent = (event: CustomEvent) => {
       const { action, bookKey: target } = event.detail as { action: string; bookKey: string };
       if (target !== bookKey) return;
       if (action === 'toggle') setEnabled(!enabled);
+      // The header's Text button: straight into text mode with its options
+      // showing, or out of the tools when text mode is already on.
+      if (action === 'text' && textAvailable) {
+        if (textActive) {
+          setEnabled(false);
+          return;
+        }
+        setErasing(false);
+        setTextMode(true);
+        requestOptions(bookKey);
+        if (!enabled) setEnabled(true);
+      }
     };
     eventDispatcher.on('handwriting', onHandwritingEvent);
     return () => {
       eventDispatcher.off('handwriting', onHandwritingEvent);
     };
-  }, [bookKey, enabled, setEnabled]);
+  }, [
+    bookKey,
+    enabled,
+    setEnabled,
+    textAvailable,
+    textActive,
+    setErasing,
+    setTextMode,
+    requestOptions,
+  ]);
 
   // A tap on existing ink opens it for editing instead of turning the page.
+  // On desktop a click selects the stroke instead (useDesktopAnnotations).
+  const desktop = desk.desktop;
   useEffect(() => {
-    if (!editable || enabled) return;
+    if (!editable || enabled || desktop) return;
     const onTap = (event: CustomEvent) => {
       const {
         bookKey: target,
@@ -87,7 +148,7 @@ const HandwritingOverlay: React.FC<HandwritingOverlayProps> = ({ bookKey, gridIn
     return () => {
       eventDispatcher.offSync('iframe-single-click', onTap);
     };
-  }, [bookKey, editable, enabled, hitTest, setEnabled]);
+  }, [bookKey, editable, enabled, desktop, hitTest, setEnabled]);
 
   if (!visible) return null;
 
@@ -101,6 +162,14 @@ const HandwritingOverlay: React.FC<HandwritingOverlayProps> = ({ bookKey, gridIn
         attach={hw.attach}
         detach={hw.detach}
       />
+      {desk.ink.bounds && (
+        <InkSelectionOutline
+          bounds={desk.ink.bounds}
+          origin={hw.cellRect}
+          movable={!!hw.strokeMovable}
+          onMove={desk.ink.nudge}
+        />
+      )}
       {fixedLayout && (
         <TextboxOverlay
           ref={textboxRef}
@@ -108,6 +177,7 @@ const HandwritingOverlay: React.FC<HandwritingOverlayProps> = ({ bookKey, gridIn
           active={textActive}
           style={textStyle.style}
           onSelectedStyleChange={setSelectedTextStyle}
+          selectable={desktop}
         />
       )}
       {hw.enabled && (
@@ -126,14 +196,7 @@ const HandwritingOverlay: React.FC<HandwritingOverlayProps> = ({ bookKey, gridIn
           penWidth={hw.penWidth}
           onSelectColor={hw.selectPenColor}
           onSelectWidth={hw.selectPenWidth}
-          onSave={() => {
-            if (!hw.saveDrawing()) return;
-            eventDispatcher.dispatch('toast', {
-              type: 'info',
-              timeout: 1500,
-              message: _('Drawing saved'),
-            });
-          }}
+          onSave={saveDrawing}
           onClose={() => setEnabled(false)}
           tool={hw.tool}
           onSelectTool={(tool) => {
@@ -157,6 +220,8 @@ const HandwritingOverlay: React.FC<HandwritingOverlayProps> = ({ bookKey, gridIn
             textStyle.setPt(pt);
             textboxRef.current?.restyle({ pt });
           }}
+          openOptions={optionsRequested && textActive}
+          onOptionsOpened={onOptionsOpened}
         />
       )}
     </>

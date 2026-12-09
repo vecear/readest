@@ -33,12 +33,25 @@ interface TextboxLayerProps {
   onDeselect: () => void;
   /** Scrolls or pans the page under the layer by a wheel turn (CSS px). */
   onScroll?: (dx: number, dy: number) => void;
+  /**
+   * Desktop, no tool on: boxes take a click (select), a drag (move) and a
+   * double click (edit); the rest of the page stays the reader's.
+   */
+  selectable?: boolean;
+  onSelect?: (id: string) => void;
+  /** Sets a box's width (fraction of its page) from its edge handle. */
+  onResize?: (id: string, w: number) => void;
 }
 
 interface Drag {
   id: string;
   dx: number;
   dy: number;
+}
+
+interface Resize {
+  id: string;
+  dw: number;
 }
 
 /**
@@ -63,9 +76,14 @@ const TextboxLayer: React.FC<TextboxLayerProps> = ({
   onDelete,
   onDeselect,
   onScroll,
+  selectable = false,
+  onSelect,
+  onResize,
 }) => {
   const _ = useTranslation();
   const [drag, setDrag] = useState<Drag | null>(null);
+  const [resizing, setResizing] = useState<Resize | null>(null);
+  const interactive = active || selectable;
   // Whether a box was open or selected when this tap began; the tap then only
   // closes it, the way a tap away ends an edit anywhere else.
   const busyAtPressRef = useRef(false);
@@ -112,7 +130,7 @@ const TextboxLayer: React.FC<TextboxLayerProps> = ({
 
   const startPress = (event: React.PointerEvent, box: TextboxNote, frame: PageFrame) => {
     event.stopPropagation();
-    if (!active || editingId === box.id || event.button > 0) return;
+    if (!interactive || editingId === box.id || event.button > 0) return;
     const start = { x: event.clientX, y: event.clientY };
     let dragging = false;
     const offset = (e: PointerEvent) => ({ dx: e.clientX - start.x, dy: e.clientY - start.y });
@@ -128,11 +146,35 @@ const TextboxLayer: React.FC<TextboxLayerProps> = ({
       window.removeEventListener('pointercancel', onPointerUp);
       setDrag(null);
       if (!dragging) {
-        if (e.type === 'pointerup') onEdit(box.id);
+        if (e.type !== 'pointerup') return;
+        if (active) onEdit(box.id);
+        else onSelect?.(box.id);
         return;
       }
       const { dx, dy } = offset(e);
       onMove(box.id, box.box.x + dx / frame.rect.width, box.box.y + dy / frame.rect.height);
+      if (!active) onSelect?.(box.id);
+    };
+    window.addEventListener('pointermove', onPointerMove);
+    window.addEventListener('pointerup', onPointerUp);
+    window.addEventListener('pointercancel', onPointerUp);
+  };
+
+  const startResize = (event: React.PointerEvent, box: TextboxNote, frame: PageFrame) => {
+    event.stopPropagation();
+    event.preventDefault();
+    if (event.button > 0) return;
+    const startX = event.clientX;
+    const onPointerMove = (e: PointerEvent) => setResizing({ id: box.id, dw: e.clientX - startX });
+    const onPointerUp = (e: PointerEvent) => {
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', onPointerUp);
+      window.removeEventListener('pointercancel', onPointerUp);
+      setResizing(null);
+      const dw = e.clientX - startX;
+      if (e.type === 'pointerup' && dw !== 0) {
+        onResize?.(box.id, box.box.w + dw / frame.rect.width);
+      }
     };
     window.addEventListener('pointermove', onPointerMove);
     window.addEventListener('pointerup', onPointerUp);
@@ -157,32 +199,55 @@ const TextboxLayer: React.FC<TextboxLayerProps> = ({
         if (!editing && !box.note.trim()) return null;
         const placed = placeTextbox(box.box, frame.rect, origin);
         const moving = drag?.id === box.id ? drag : null;
-        const marked = active && (editing || selectedId === box.id);
+        const marked = interactive && (editing || selectedId === box.id);
+        const widened = resizing?.id === box.id ? resizing.dw : 0;
+        // Only a box the tool or a desktop click owns shows its outline; a
+        // selectable one hints at itself under the pointer.
+        const outline = active
+          ? marked
+            ? editing
+              ? 'outline-dashed outline-1'
+              : 'outline outline-1'
+            : 'outline-dashed outline-1'
+          : selectable
+            ? marked
+              ? editing
+                ? 'outline-dashed outline-1'
+                : 'outline outline-1'
+              : 'hover:outline-dashed hover:outline-1'
+            : null;
         return (
           <div
             key={box.id}
             data-testid={`textbox-${box.id}`}
+            data-textbox-id={box.id}
             role='group'
             aria-label={_('Text Box')}
             className={clsx(
               'absolute rounded-sm',
               active && !editing && 'cursor-move',
-              active && (marked ? 'outline outline-1' : 'outline-dashed outline-1'),
+              selectable && !active && !editing && 'cursor-pointer',
+              outline,
             )}
             style={{
               left: placed.left + (moving?.dx ?? 0),
               top: placed.top + (moving?.dy ?? 0),
-              width: placed.width,
+              width: Math.max(1, placed.width + widened),
               fontSize: `${placed.fontSize}px`,
               color: box.color,
-              outlineColor: active
-                ? 'color-mix(in srgb, currentColor 50%, transparent)'
+              outlineColor: interactive
+                ? 'color-mix(in srgb, currentColor 60%, transparent)'
                 : undefined,
               lineHeight: 1.3,
-              pointerEvents: active ? 'auto' : 'none',
-              touchAction: active ? 'none' : undefined,
+              pointerEvents: interactive ? 'auto' : 'none',
+              touchAction: interactive ? 'none' : undefined,
             }}
             onPointerDown={(event) => startPress(event, box, frame)}
+            onDoubleClick={(event) => {
+              if (!interactive || editing) return;
+              event.stopPropagation();
+              onEdit(box.id);
+            }}
           >
             {editing ? (
               <textarea
@@ -197,18 +262,41 @@ const TextboxLayer: React.FC<TextboxLayerProps> = ({
                 onBlur={onCommit}
                 onKeyDown={(event) => {
                   event.stopPropagation();
-                  if (event.key === 'Escape') {
+                  const finish =
+                    event.key === 'Escape' ||
+                    (event.key === 'Enter' && (event.ctrlKey || event.metaKey));
+                  if (finish && !event.nativeEvent.isComposing) {
                     event.preventDefault();
                     onCommit();
                   }
                 }}
-                className='bg-base-100/80 block w-full resize-none overflow-hidden border-0 p-0 outline-none'
-                style={{ font: 'inherit', color: 'inherit', lineHeight: 'inherit' }}
+                // Transparent, so the page shows through while typing; the
+                // box's dashed outline marks where the text goes.
+                className='block w-full resize-none overflow-hidden border-0 bg-transparent p-0 outline-none'
+                style={{
+                  font: 'inherit',
+                  color: 'inherit',
+                  lineHeight: 'inherit',
+                  caretColor: 'currentcolor',
+                }}
               />
             ) : (
               <div className='whitespace-pre-wrap break-words select-none'>{box.note}</div>
             )}
-            {active && (
+            {marked && onResize && (
+              <div
+                data-testid={`textbox-resize-${box.id}`}
+                aria-hidden='true'
+                className='absolute top-1/2 h-4 w-2 -translate-y-1/2 cursor-ew-resize rounded-sm'
+                style={{
+                  right: -5,
+                  backgroundColor: 'color-mix(in srgb, currentColor 60%, transparent)',
+                  touchAction: 'none',
+                }}
+                onPointerDown={(event) => startResize(event, box, frame)}
+              />
+            )}
+            {(active || marked) && (
               <button
                 type='button'
                 aria-label={_('Delete')}

@@ -54,6 +54,13 @@ vi.mock('@/app/reader/hooks/useHandwriting', () => ({
 vi.mock('@/store/bookDataStore', () => ({
   useBookData: () => ({ isFixedLayout: h.fixedLayout }),
 }));
+vi.mock('@/app/reader/components/annotationSelect/useDesktopAnnotations', () => ({
+  useDesktopAnnotations: () => ({
+    desktop: false,
+    ink: { bounds: null, nudge: () => false },
+    takePendingErase: () => false,
+  }),
+}));
 vi.mock('@/hooks/useTranslation', () => ({ useTranslation: () => (key: string) => key }));
 vi.mock('@/store/readerStore', () => ({
   useReaderStore: () => ({ setHoveredBookKey: vi.fn() }),

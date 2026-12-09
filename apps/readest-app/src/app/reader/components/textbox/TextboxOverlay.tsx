@@ -6,8 +6,9 @@ import { pageWidthPt } from '@/services/textbox/layout';
 import TextboxLayer from './TextboxLayer';
 import { usePageFrames } from './usePageFrames';
 import { useTextboxes, type TextboxStyle } from './useTextboxes';
+import { useTextboxKeys, type TextboxKeyActions } from './useTextboxKeys';
 
-export interface TextboxOverlayHandle {
+export interface TextboxOverlayHandle extends TextboxKeyActions {
   undo: () => void;
   redo: () => void;
   /** Applies a toolbar color or size to the selected box. */
@@ -22,11 +23,13 @@ interface TextboxOverlayProps {
   style: TextboxStyle;
   /** The selected box's color and size, or null with no box selected. */
   onSelectedStyleChange?: (style: TextboxStyle | null) => void;
+  /** Desktop: boxes can be selected, moved and opened with no tool on. */
+  selectable?: boolean;
 }
 
 /** The text boxes of a fixed-layout book, shown on their pages at all times. */
 const TextboxOverlay = forwardRef<TextboxOverlayHandle, TextboxOverlayProps>(
-  ({ bookKey, active, style, onSelectedStyleChange }, ref) => {
+  ({ bookKey, active, style, onSelectedStyleChange, selectable = false }, ref) => {
     const [layerEl, setLayerEl] = useState<HTMLDivElement | null>(null);
     // Sizes are in points of the page: a PDF page knows its width in points;
     // other fixed layouts (comics, fixed-layout EPUB) are taken as A4.
@@ -39,18 +42,36 @@ const TextboxOverlay = forwardRef<TextboxOverlayHandle, TextboxOverlayProps>(
     const tb = useTextboxes(bookKey, style, widthOf);
     const { getView } = useReaderStore();
 
-    useImperativeHandle(ref, () => ({ undo: tb.undo, redo: tb.redo, restyle: tb.restyle }), [
-      tb.undo,
-      tb.redo,
-      tb.restyle,
-    ]);
+    const keys = useTextboxKeys({
+      bookKey,
+      frames,
+      boxes: tb.boxes,
+      selectedId: tb.selectedId,
+      editingId: tb.editingId,
+      create: tb.create,
+      nudge: tb.nudge,
+      stepSize: tb.stepSize,
+      startEdit: tb.startEdit,
+      removeSelected: tb.removeSelected,
+      deselect: tb.deselect,
+      selectable: selectable && !active,
+    });
+
+    useImperativeHandle(
+      ref,
+      () => ({ ...keys, undo: tb.undo, redo: tb.redo, restyle: tb.restyle }),
+      [keys, tb.undo, tb.redo, tb.restyle],
+    );
 
     // Leaving the text tool (or the book) ends the edit as a tap away would.
     const commitRef = useRef(tb.commit);
     commitRef.current = tb.commit;
     const { deselect } = tb;
+    const wasActiveRef = useRef(active);
     useEffect(() => {
-      if (active) return;
+      const wasActive = wasActiveRef.current;
+      wasActiveRef.current = active;
+      if (active || !wasActive) return;
       commitRef.current();
       deselect();
     }, [active, deselect]);
@@ -95,6 +116,9 @@ const TextboxOverlay = forwardRef<TextboxOverlayHandle, TextboxOverlayProps>(
         onDelete={tb.remove}
         onDeselect={tb.deselect}
         onScroll={(dx, dy) => void getView(bookKey)?.pan(dx, dy)}
+        selectable={selectable && !active}
+        onSelect={tb.select}
+        onResize={tb.resize}
       />
     );
   },

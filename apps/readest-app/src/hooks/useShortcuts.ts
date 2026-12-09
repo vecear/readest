@@ -32,8 +32,15 @@ const useShortcuts = (
     allowInInputs?: boolean;
     capture?: boolean;
     requireModifierInInputs?: boolean;
+    /**
+     * The sync channel keys typed in a book frame arrive on. Listeners there
+     * run newest first; a caller that must see keys before the reader's own
+     * shortcuts uses 'iframe-page-turn-keydown', dispatched ahead of it.
+     */
+    iframeChannel?: string;
   } = {},
 ) => {
+  const iframeChannel = options.iframeChannel ?? 'iframe-shortcut-keydown';
   const [shortcuts, setShortcuts] = useState<ShortcutConfig>(loadShortcuts);
 
   useEffect(() => {
@@ -233,7 +240,7 @@ const useShortcuts = (
     window.addEventListener('message', unifiedHandleKeyDown);
     window.addEventListener('mouseup', handleMouseUp);
     eventDispatcher.onSync('iframe-shortcut-mouseup', handleIframeMouseUp);
-    eventDispatcher.onSync('iframe-shortcut-keydown', handleIframeKeyDown);
+    eventDispatcher.onSync(iframeChannel, handleIframeKeyDown);
     eventDispatcher.on('shortcut-button', handleShortcutButton);
 
     return () => {
@@ -241,7 +248,7 @@ const useShortcuts = (
       window.removeEventListener('message', unifiedHandleKeyDown);
       window.removeEventListener('mouseup', handleMouseUp);
       eventDispatcher.offSync('iframe-shortcut-mouseup', handleIframeMouseUp);
-      eventDispatcher.offSync('iframe-shortcut-keydown', handleIframeKeyDown);
+      eventDispatcher.offSync(iframeChannel, handleIframeKeyDown);
       eventDispatcher.off('shortcut-button', handleShortcutButton);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -250,6 +257,7 @@ const useShortcuts = (
     options.allowInInputs,
     options.capture,
     options.requireModifierInInputs,
+    iframeChannel,
     ...dependencies,
   ]);
 };

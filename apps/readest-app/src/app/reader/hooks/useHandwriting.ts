@@ -473,5 +473,15 @@ export function useHandwriting(bookKey: string) {
     saveDrawing,
     undo: () => serviceRef.current?.undo(),
     redo: () => serviceRef.current?.redo(),
+    // Picking one stroke with a mouse (desktop). A scrolled view shows many
+    // pages at once, which the service doesn't place by itself; there ink is
+    // only edited in drawing mode.
+    strokeSelectable: !scrolled,
+    strokeMovable: isFixedLayout && !scrolled,
+    strokeAt: (x: number, y: number) => serviceRef.current?.strokeAt(x, y) ?? null,
+    strokeBounds: (id: string) => serviceRef.current?.strokeBounds(id) ?? null,
+    removeStroke: (id: string) => serviceRef.current?.removeStroke(id) ?? false,
+    moveStroke: (id: string, dxPx: number, dyPx: number) =>
+      serviceRef.current?.moveStroke(id, dxPx, dyPx) ?? false,
   };
 }

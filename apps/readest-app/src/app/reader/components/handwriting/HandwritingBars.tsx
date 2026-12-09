@@ -1,5 +1,5 @@
 import clsx from 'clsx';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   RiEraserLine,
   RiArrowGoBackLine,
@@ -62,6 +62,10 @@ interface HandwritingDockProps {
   textPt?: number;
   onSelectTextColor?: (color: string) => void;
   onSelectTextPt?: (pt: number) => void;
+  /** Asks for the options popover open (text mode entered from the header). */
+  openOptions?: boolean;
+  /** The request above was met. */
+  onOptionsOpened?: () => void;
 }
 
 /** Replaces the reader footer while drawing: tools, history, paging, save and close. */
@@ -89,9 +93,16 @@ export const HandwritingDock: React.FC<HandwritingDockProps> = ({
   textPt = DEFAULT_TEXTBOX_PT,
   onSelectTextColor,
   onSelectTextPt,
+  openOptions = false,
+  onOptionsOpened,
 }) => {
   const _ = useTranslation();
   const [optionsOpen, setOptionsOpen] = useState(false);
+  useEffect(() => {
+    if (!openOptions) return;
+    setOptionsOpen(true);
+    onOptionsOpened?.();
+  }, [openOptions, onOptionsOpened]);
   const choose =
     <T,>(select: (value: T) => void) =>
     (value: T) => {

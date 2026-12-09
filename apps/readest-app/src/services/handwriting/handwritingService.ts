@@ -13,6 +13,7 @@ import {
 import { screenToPage, type PageRect } from './coords';
 import type { InkAnchoring } from './anchor';
 import { straightLine } from './line';
+import { moveStroke, removeStroke, strokeAt, strokeBounds } from './selection';
 
 /** Where a stroke drawn over a scrolled view belongs. */
 export interface InkTarget {
@@ -384,6 +385,31 @@ export class HandwritingService {
     const p = screenToPage({ x, y }, this.rect);
     if (p.x < 0 || p.x > 1 || p.y < 0 || p.y > 1) return false;
     return this.editor.hits(this.page, [p.x, p.y], HIT_SLOP_PX / this.rect.width, this.place);
+  }
+
+  /** The stroke under a window point (CSS px) on this page, topmost first. */
+  strokeAt(x: number, y: number): string | null {
+    return strokeAt(this.editor.strokes(this.page), this.place, this.rect, { x, y });
+  }
+
+  /** A stroke's drawn bounds on this page, in window pixels. */
+  strokeBounds(id: string): PageRect | null {
+    return strokeBounds(this.editor.strokes(this.page), this.place, this.rect, id);
+  }
+
+  removeStroke(id: string): boolean {
+    const removed = removeStroke(this.editor, this.page, id);
+    if (removed) this.onRender?.();
+    return removed;
+  }
+
+  /** Moves a stroke on this page by window pixels. */
+  moveStroke(id: string, dxPx: number, dyPx: number): boolean {
+    const { width, height } = this.rect;
+    if (width <= 0 || height <= 0) return false;
+    const moved = moveStroke(this.editor, this.page, id, dxPx / width, dyPx / height);
+    if (moved) this.onRender?.();
+    return moved;
   }
 
   /** Bind a finished stroke to the content under it, reusing the burst's anchor. */

@@ -38,6 +38,13 @@ vi.mock('@/app/reader/hooks/useHandwriting', () => ({
   }),
 }));
 
+vi.mock('@/app/reader/components/annotationSelect/useDesktopAnnotations', () => ({
+  useDesktopAnnotations: () => ({
+    desktop: false,
+    ink: { bounds: null, nudge: () => false },
+    takePendingErase: () => false,
+  }),
+}));
 vi.mock('@/hooks/useTranslation', () => ({ useTranslation: () => (key: string) => key }));
 vi.mock('@/app/reader/components/textbox/useTextboxStyle', () => ({
   useTextboxStyle: () => ({

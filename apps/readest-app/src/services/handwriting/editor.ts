@@ -119,6 +119,11 @@ export class HandwritingEditor {
     });
   }
 
+  /** Replaces a page's strokes as one undoable edit (selection delete and move). */
+  setStrokes(page: string, strokes: InkStroke[]) {
+    this.commit(page, strokes);
+  }
+
   clear(page: string) {
     if (this.strokes(page).length > 0) this.commit(page, []);
   }

@@ -118,6 +118,10 @@ describe('No identical keybinding lists across actions (#3675)', () => {
     // n: Next Match only while a vim find is live; listed ahead of Toggle
     // Notebook in one shortcut listener and falls through otherwise (#7281).
     'onToggleNotebook,onVimNextMatch',
+    // ctrl+] / ctrl+[: a selected text box's font size, else the TTS
+    // sentence step; the text box action falls through with nothing selected.
+    'onIncreaseTextSize,onTTSGoNextSentence',
+    'onDecreaseTextSize,onTTSGoPreviousSentence',
   ]);
 
   it('should not have two actions with exactly the same key list', async () => {
@@ -160,6 +164,7 @@ describe('getShortcutsForDisplay', () => {
       'Zoom',
       'Window',
       'Notes',
+      'Annotations',
     ]);
   });
 

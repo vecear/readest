@@ -371,6 +371,99 @@ const DEFAULT_SHORTCUTS = {
     description: _('Save Note'),
     section: 'Notes',
   },
+  // Drawing and text boxes, desktop only (useAnnotationShortcuts). The plain
+  // letters avoid every reader key (t, n, d, e, h and l are taken); the keys
+  // shared with the reader below act only while a box or stroke is selected,
+  // and fall through to their reader action otherwise.
+  onToggleTextMode: {
+    keys: ['x'],
+    description: _('Text Box Tool'),
+    section: 'Annotations',
+  },
+  onAddTextBox: {
+    keys: ['ctrl+shift+x', 'cmd+shift+x', 'Insert'],
+    description: _('Add Text Box'),
+    section: 'Annotations',
+  },
+  onToggleDrawingTools: {
+    keys: ['shift+d'],
+    description: _('Show / Hide Drawing Tools'),
+    section: 'Annotations',
+  },
+  onSelectPen: {
+    keys: ['p'],
+    description: _('Pen'),
+    section: 'Annotations',
+  },
+  onSelectMarker: {
+    keys: ['g'],
+    description: _('Marker'),
+    section: 'Annotations',
+  },
+  onSelectLine: {
+    keys: ['i'],
+    description: _('Line'),
+    section: 'Annotations',
+  },
+  onToggleEraser: {
+    keys: ['r'],
+    description: _('Eraser'),
+    section: 'Annotations',
+  },
+  onUndoAnnotation: {
+    keys: ['ctrl+z', 'cmd+z'],
+    description: _('Undo'),
+    section: 'Annotations',
+  },
+  onRedoAnnotation: {
+    keys: ['ctrl+y', 'cmd+y', 'ctrl+shift+z', 'cmd+shift+z'],
+    description: _('Redo'),
+    section: 'Annotations',
+  },
+  onDeleteAnnotation: {
+    keys: ['Delete', 'Backspace'],
+    description: _('Delete Selected Annotation'),
+    section: 'Annotations',
+  },
+  onNudgeAnnotation: {
+    keys: [
+      'ArrowLeft',
+      'ArrowRight',
+      'ArrowUp',
+      'ArrowDown',
+      'shift+ArrowLeft',
+      'shift+ArrowRight',
+      'shift+ArrowUp',
+      'shift+ArrowDown',
+    ],
+    description: _('Move Selected Annotation'),
+    section: 'Annotations',
+  },
+  onIncreaseTextSize: {
+    keys: ['ctrl+]', 'cmd+]'],
+    description: _('Increase Font Size'),
+    section: 'Annotations',
+  },
+  onDecreaseTextSize: {
+    keys: ['ctrl+[', 'cmd+['],
+    description: _('Decrease Font Size'),
+    section: 'Annotations',
+  },
+  onEditTextBox: {
+    keys: ['F2', 'Enter'],
+    description: _('Edit Selected Text Box'),
+    section: 'Annotations',
+  },
+  onSaveDrawing: {
+    keys: ['ctrl+s', 'cmd+s'],
+    description: _('Save Drawing'),
+    section: 'Annotations',
+  },
+  onExportAnnotatedPdf: {
+    keys: ['ctrl+shift+e', 'cmd+shift+e'],
+    description: _('Export Annotated PDF'),
+    section: 'Annotations',
+  },
   onEscape: {
     keys: ['Escape'],
     // Esc steps back one level inside nested pages (Settings sub-pages) and
@@ -395,6 +488,7 @@ export const SHORTCUT_SECTIONS = [
   _('Zoom'),
   _('Window'),
   _('Notes'),
+  _('Annotations'),
 ] as const;
 
 type ShortcutDisplayItem = {

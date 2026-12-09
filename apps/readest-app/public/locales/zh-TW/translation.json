@@ -3065,5 +3065,14 @@
   "Exporting annotated PDF…": "正在匯出含註解的 PDF…",
   "The annotated PDF was not saved.": "含註解的 PDF 沒有儲存。",
   "This PDF is encrypted; an annotated copy cannot be made.": "這份 PDF 有加密，無法匯出含註解的副本。",
-  "Failed to export annotated PDF.": "匯出含註解的 PDF 失敗。"
+  "Failed to export annotated PDF.": "匯出含註解的 PDF 失敗。",
+  "Pen": "筆",
+  "Marker": "螢光筆",
+  "Text Box Tool": "文字框工具",
+  "Add Text Box": "新增文字框",
+  "Show / Hide Drawing Tools": "顯示 / 隱藏手寫工具列",
+  "Delete Selected Annotation": "刪除選取的註解",
+  "Move Selected Annotation": "移動選取的註解",
+  "Edit Selected Text Box": "編輯選取的文字框",
+  "Save Drawing": "儲存手寫"
 }

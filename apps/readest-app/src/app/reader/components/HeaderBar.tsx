@@ -40,6 +40,7 @@ import TranslationToggler from './TranslationToggler';
 import DuoBookModeToggler from './DuoBookModeToggler';
 import ViewMenu from './ViewMenu';
 import SyncInfoDialog from './SyncInfoDialog';
+import TextboxHeaderButton from './textbox/TextboxHeaderButton';
 
 interface HeaderBarProps {
   bookKey: string;
@@ -313,6 +314,7 @@ const HeaderBar: React.FC<HeaderBarProps> = ({
             </button>
             <BookmarkToggler bookKey={bookKey} />
             <DuoBookModeToggler bookKey={bookKey} />
+            <TextboxHeaderButton bookKey={bookKey} />
             {/* Last in the scroller, so it sits beside the Quick Action
                 button: the two instant tools stay together (#8044). */}
             <Button
