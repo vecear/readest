@@ -33,6 +33,17 @@ vi.mock('@/utils/settingsSync', () => ({
   broadcastGlobalSettings: vi.fn(),
 }));
 
+// Personal fork ships CLOUD_SYNC_REQUIRES_PREMIUM = false; these tests cover the
+// paywall-on behavior, so force the gate back to the plan check.
+vi.mock('@/utils/access', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/utils/access')>();
+  return {
+    ...actual,
+    isCloudSyncAllowed: (plan: UserPlan, purchased: boolean) =>
+      actual.isCloudSyncInPlan(plan, purchased),
+  };
+});
+
 import { SyncCategoriesSection } from '@/app/user/components/SyncCategoriesSection';
 
 const base = {
