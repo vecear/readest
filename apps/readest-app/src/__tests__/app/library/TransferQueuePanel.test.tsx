@@ -9,6 +9,19 @@ import { transferManager } from '@/services/transferManager';
 import { useTransferStore } from '@/store/transferStore';
 import { setCachedUserPlan } from '@/services/sync/cloudSyncProvider';
 
+// Personal fork ships CLOUD_SYNC_REQUIRES_PREMIUM = false; these tests cover the
+// paywall-on behavior, so force the gate back to the plan check.
+vi.mock('@/utils/access', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/utils/access')>();
+  return {
+    ...actual,
+    isCloudSyncAllowed: (
+      plan: Parameters<typeof actual.isCloudSyncInPlan>[0],
+      purchased: boolean,
+    ) => actual.isCloudSyncInPlan(plan, purchased),
+  };
+});
+
 vi.mock('@/hooks/useTranslation', () => ({
   useTranslation: () => (text: string) => text,
 }));
