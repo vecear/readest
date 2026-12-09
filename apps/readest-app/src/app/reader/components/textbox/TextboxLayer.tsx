@@ -8,6 +8,8 @@ import type { TextboxNote } from '@/services/textbox/notes';
 
 // A press that moves less than this (CSS px) is a tap, not a drag.
 const DRAG_THRESHOLD = 4;
+// CSS px per wheel delta unit, by WheelEvent.deltaMode (pixel, line, page).
+const WHEEL_LINE_PX = 16;
 
 interface TextboxLayerProps {
   layerRef: (el: HTMLDivElement | null) => void;
@@ -29,6 +31,8 @@ interface TextboxLayerProps {
   onMove: (id: string, x: number, y: number) => void;
   onDelete: (id: string) => void;
   onDeselect: () => void;
+  /** Scrolls or pans the page under the layer by a wheel turn (CSS px). */
+  onScroll?: (dx: number, dy: number) => void;
 }
 
 interface Drag {
@@ -58,6 +62,7 @@ const TextboxLayer: React.FC<TextboxLayerProps> = ({
   onMove,
   onDelete,
   onDeselect,
+  onScroll,
 }) => {
   const _ = useTranslation();
   const [drag, setDrag] = useState<Drag | null>(null);
@@ -76,7 +81,10 @@ const TextboxLayer: React.FC<TextboxLayerProps> = ({
 
   const onLayerPointerDown = (event: React.PointerEvent) => {
     if (event.target !== event.currentTarget) return;
-    busyAtPressRef.current = !!(editingId || selectedId);
+    // A box selected on a page since turned away is not on screen to close.
+    const selected = boxes.find((b) => b.id === selectedId);
+    const selectedShown = !!selected && frames.some((f) => f.index === selected.box.page);
+    busyAtPressRef.current = !!editingId || selectedShown;
   };
 
   const onLayerClick = (event: React.MouseEvent) => {
@@ -91,6 +99,15 @@ const TextboxLayer: React.FC<TextboxLayerProps> = ({
     if (!frame) return;
     const { x, y } = pointOnPage(point, frame.rect);
     onCreate(frame.index, x, y);
+  };
+
+  // The layer covers the page while the tool is on, so the wheel would stop
+  // here; hand it on. A ctrl+wheel is a pinch zoom, left alone.
+  const onLayerWheel = (event: React.WheelEvent) => {
+    if (!active || !onScroll || event.ctrlKey) return;
+    const unit =
+      event.deltaMode === 1 ? WHEEL_LINE_PX : event.deltaMode === 2 ? window.innerHeight : 1;
+    onScroll(event.deltaX * unit, event.deltaY * unit);
   };
 
   const startPress = (event: React.PointerEvent, box: TextboxNote, frame: PageFrame) => {
@@ -131,6 +148,7 @@ const TextboxLayer: React.FC<TextboxLayerProps> = ({
       style={{ pointerEvents: active ? 'auto' : 'none', cursor: active ? 'text' : undefined }}
       onPointerDown={onLayerPointerDown}
       onClick={onLayerClick}
+      onWheel={onLayerWheel}
     >
       {boxes.map((box) => {
         const frame = frames.find((f) => f.index === box.box.page);

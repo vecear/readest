@@ -73,6 +73,16 @@ describe('drawing bars', () => {
     expect(props.onClose).toHaveBeenCalled();
   });
 
+  it('keeps paging, save and close on screen on a narrow phone, scrolling the tools instead', () => {
+    // Eleven buttons need ~436px; a 360-400px phone pushed Close off screen.
+    render(<HandwritingDock {...dockProps()} textAvailable />);
+    const tools = screen.getByRole('button', { name: 'Pen' }).parentElement!;
+    const paging = screen.getByRole('button', { name: 'Close' }).closest('[dir="ltr"]')!;
+    expect(tools.className).toContain('overflow-x-auto');
+    expect(tools.className).toContain('min-w-0');
+    expect(paging.className).toContain('shrink-0');
+  });
+
   it('fills the bottom safe area with its own background instead of floating above it', () => {
     const { container } = render(<HandwritingDock {...dockProps()} bottomInset={34} />);
     const dock = container.firstElementChild as HTMLElement;

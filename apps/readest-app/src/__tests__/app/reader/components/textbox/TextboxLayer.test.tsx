@@ -99,6 +99,32 @@ describe('TextboxLayer', () => {
     expect(p.onDeselect).toHaveBeenCalled();
   });
 
+  it('adds a box on the first tap when the selected box is on a page no longer on screen', () => {
+    // Selected on page 7, then the page was turned: nothing on screen is
+    // selected, so the tap must not be spent deselecting it.
+    const p = props({ active: true, boxes: [box('a'), box('b', 7)], selectedId: 'b' });
+    render(<TextboxLayer {...p} />);
+    fireEvent.pointerDown(layer(), { clientX: 400, clientY: 450 });
+    fireEvent.click(layer(), { clientX: 400, clientY: 450 });
+    expect(p.onCreate).toHaveBeenCalledWith(2, 0.5, 0.5);
+  });
+
+  it('passes the mouse wheel on to the page while the text tool is on', () => {
+    // The layer covers the page, so without this a scrolled or zoomed PDF
+    // can't be scrolled with the wheel while placing text.
+    const onScroll = vi.fn();
+    render(<TextboxLayer {...props({ active: true, onScroll })} />);
+    fireEvent.wheel(layer(), { deltaX: 5, deltaY: 120 });
+    expect(onScroll).toHaveBeenCalledWith(5, 120);
+    fireEvent.wheel(layer(), { deltaY: 3, deltaMode: 1 });
+    expect(onScroll).toHaveBeenLastCalledWith(0, 48);
+    onScroll.mockClear();
+    // A ctrl+wheel is a zoom gesture, not a scroll. (happy-dom's WheelEvent
+    // drops ctrlKey, so the modifier rides on a MouseEvent of the same type.)
+    fireEvent(layer(), new MouseEvent('wheel', { bubbles: true, ctrlKey: true }));
+    expect(onScroll).not.toHaveBeenCalled();
+  });
+
   it('edits the box in a focused text field and saves on blur or Escape', () => {
     const p = props({ active: true, editingId: 'a', selectedId: 'a', editText: '頁面上的字' });
     render(<TextboxLayer {...p} />);

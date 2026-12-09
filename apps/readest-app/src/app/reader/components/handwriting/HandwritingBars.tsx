@@ -121,7 +121,7 @@ export const HandwritingDock: React.FC<HandwritingDockProps> = ({
 
   return (
     <div
-      className={clsx(BAR, 'bottom-0 box-content h-13 justify-between border-t px-3')}
+      className={clsx(BAR, 'bottom-0 box-content h-13 justify-between gap-2 border-t px-3')}
       style={{ paddingBottom: bottomInset }}
     >
       {optionsOpen && (
@@ -144,7 +144,9 @@ export const HandwritingDock: React.FC<HandwritingDockProps> = ({
           )}
         </div>
       )}
-      <div className='flex items-center gap-2'>
+      {/* Eleven buttons outgrow a phone: the tools scroll, so paging, save and
+          close stay on screen. */}
+      <div className='no-scrollbar flex min-w-0 items-center gap-2 overflow-x-auto'>
         {tools.map(({ key, label, Icon, active, select }) => {
           return (
             <button
@@ -162,7 +164,7 @@ export const HandwritingDock: React.FC<HandwritingDockProps> = ({
                 }
               }}
               className={clsx(
-                'relative flex h-8 min-h-8 w-8 items-center justify-center rounded-md p-0',
+                'relative flex h-8 min-h-8 w-8 shrink-0 items-center justify-center rounded-md p-0',
                 active ? 'bg-base-300 eink:border' : 'not-eink:hover:bg-base-200',
               )}
             >
@@ -199,7 +201,7 @@ export const HandwritingDock: React.FC<HandwritingDockProps> = ({
         />
       </div>
       {/* Pages turn by their on-screen side, like the reader's own buttons. */}
-      <div className='flex items-center gap-2' dir='ltr'>
+      <div className='flex shrink-0 items-center gap-2' dir='ltr'>
         <AnnotationToolButton
           showTooltip
           tooltipText={_('Previous Page')}

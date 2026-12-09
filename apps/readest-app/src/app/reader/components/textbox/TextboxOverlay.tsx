@@ -1,5 +1,6 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 
+import { useReaderStore } from '@/store/readerStore';
 import TextboxLayer from './TextboxLayer';
 import { usePageFrames } from './usePageFrames';
 import { useTextboxes, type TextboxStyle } from './useTextboxes';
@@ -25,6 +26,7 @@ const TextboxOverlay = forwardRef<TextboxOverlayHandle, TextboxOverlayProps>(
     const [layerEl, setLayerEl] = useState<HTMLDivElement | null>(null);
     const { origin, frames } = usePageFrames(bookKey, layerEl);
     const tb = useTextboxes(bookKey, style);
+    const { getView } = useReaderStore();
 
     useImperativeHandle(ref, () => ({ undo: tb.undo, redo: tb.redo, restyle: tb.restyle }), [
       tb.undo,
@@ -43,6 +45,15 @@ const TextboxOverlay = forwardRef<TextboxOverlayHandle, TextboxOverlayProps>(
     }, [active, deselect]);
     useEffect(() => () => commitRef.current(), []);
 
+    // A box whose page was turned away is no longer selected: a color or size
+    // picked on another page must not restyle it unseen.
+    const { selectedId, boxes } = tb;
+    useEffect(() => {
+      if (!selectedId || frames.length === 0) return;
+      const selected = boxes.find((b) => b.id === selectedId);
+      if (selected && !frames.some((f) => f.index === selected.box.page)) deselect();
+    }, [selectedId, boxes, frames, deselect]);
+
     return (
       <TextboxLayer
         layerRef={setLayerEl}
@@ -60,6 +71,7 @@ const TextboxOverlay = forwardRef<TextboxOverlayHandle, TextboxOverlayProps>(
         onMove={tb.move}
         onDelete={tb.remove}
         onDeselect={tb.deselect}
+        onScroll={(dx, dy) => void getView(bookKey)?.pan(dx, dy)}
       />
     );
   },
