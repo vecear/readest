@@ -91,6 +91,29 @@ describe('drawing bars', () => {
     expect(props.onSelectTool).toHaveBeenCalledWith('marker');
   });
 
+  it('offers a straight line tool that draws in the pen palette', () => {
+    const props = dockProps();
+    render(<HandwritingDock {...props} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Line' }));
+    expect(props.onSelectTool).toHaveBeenCalledWith('line');
+    cleanup();
+
+    render(<HandwritingDock {...dockProps()} tool='line' />);
+    const line = screen.getByRole('button', { name: 'Line' });
+    expect(line.getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('button', { name: 'Pen' }).getAttribute('aria-pressed')).toBe('false');
+    fireEvent.click(line);
+    expect(screen.getAllByRole('button', { name: 'Ink Color' })).toHaveLength(
+      HANDWRITING_COLORS.length,
+    );
+  });
+
+  it('hides the line tool where the pen backend cannot draw one', () => {
+    render(<HandwritingDock {...dockProps()} lineAvailable={false} />);
+    expect(screen.queryByRole('button', { name: 'Line' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Pen' })).toBeTruthy();
+  });
+
   it('opens the active tool options with its own palette', () => {
     render(<HandwritingDock {...dockProps()} />);
     fireEvent.click(screen.getByRole('button', { name: 'Pen' }));

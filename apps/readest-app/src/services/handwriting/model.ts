@@ -33,9 +33,11 @@ export const PEN_MAX_SCALING_WIDTH = 600;
 
 /**
  * A pen draws opaque ink that follows pressure; a marker draws a broad,
- * translucent band of even width, for highlighting what is under it.
+ * translucent band of even width, for highlighting what is under it. A line
+ * draws a straight pen stroke from where the drag starts to where it ends; it
+ * is stored as plain pen ink with two points.
  */
-export type InkTool = 'pen' | 'marker';
+export type InkTool = 'pen' | 'marker' | 'line';
 
 export const DEFAULT_MARKER_COLOR = '#facc15';
 export const DEFAULT_MARKER_WIDTH = 0.03;

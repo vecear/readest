@@ -85,7 +85,10 @@ export function useHandwriting(bookKey: string) {
   const scrolled = !!getViewSettings(bookKey)?.scrolled;
   // Each tool keeps its own color and width; the dock shows the active one's.
   const readSettings = settings.globalReadSettings;
-  const tool = readSettings.handwritingTool;
+  // Where the pen backend can't draw straight lines, the line tool falls back to the pen.
+  const [lineAvailable, setLineAvailable] = useState(true);
+  const savedTool = readSettings.handwritingTool;
+  const tool = savedTool === 'line' && !lineAvailable ? 'pen' : savedTool;
   const marker = tool === 'marker';
   const penColor = marker ? readSettings.handwritingMarkerColor : readSettings.handwritingColor;
   const penWidth = marker ? readSettings.handwritingMarkerWidth : readSettings.handwritingWidth;
@@ -329,6 +332,7 @@ export function useHandwriting(bookKey: string) {
   const attach = useCallback(async (el: HTMLElement | null) => {
     if (!el || !serviceRef.current) return;
     await serviceRef.current.attach(el);
+    setLineAvailable(serviceRef.current.supportsLine());
   }, []);
 
   /** Whether a window point (CSS px) lands on ink shown on this page. */
@@ -465,6 +469,7 @@ export function useHandwriting(bookKey: string) {
     selectPenWidth,
     tool,
     selectTool,
+    lineAvailable,
     saveDrawing,
     undo: () => serviceRef.current?.undo(),
     redo: () => serviceRef.current?.redo(),

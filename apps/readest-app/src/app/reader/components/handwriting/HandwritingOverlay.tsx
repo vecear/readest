@@ -106,6 +106,7 @@ const HandwritingOverlay: React.FC<HandwritingOverlayProps> = ({ bookKey, gridIn
           onClose={() => setEnabled(false)}
           tool={hw.tool}
           onSelectTool={hw.selectTool}
+          lineAvailable={hw.lineAvailable}
         />
       )}
     </>

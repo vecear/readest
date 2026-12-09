@@ -12,6 +12,7 @@ import {
 } from './model';
 import { screenToPage, type PageRect } from './coords';
 import type { InkAnchoring } from './anchor';
+import { straightLine } from './line';
 
 /** Where a stroke drawn over a scrolled view belongs. */
 export interface InkTarget {
@@ -104,6 +105,9 @@ export class HandwritingService {
   private eraseTail: InkPoint | null = null;
   private rect: PageRect;
   private onRender: (() => void) | null = null;
+  /** Whether Shift is held, which snaps a line to horizontal or vertical. */
+  private shift = false;
+  private inputEl: HTMLElement | null = null;
 
   constructor(
     editor: HandwritingEditor,
@@ -319,10 +323,33 @@ export class HandwritingService {
     } else if (this.backend === 'pointer') {
       this.pointer.onBatch((points, kind, erase) => this.onBatch(points, kind, erase));
       this.pointer.attach(el, toPage);
+      // Capture phase: read Shift before the backend handles the same event.
+      this.inputEl = el;
+      el.addEventListener('pointerdown', this.trackShift, true);
+      el.addEventListener('pointermove', this.trackShift, true);
     }
   }
 
+  private trackShift = (e: PointerEvent) => {
+    this.shift = e.shiftKey;
+  };
+
+  /**
+   * Whether the line tool can be used. The BOOX SDK paints the pen's own path
+   * on the e-ink panel as it moves, so a straight line can't be previewed there.
+   */
+  supportsLine() {
+    return this.backend !== 'boox';
+  }
+
+  private drawsLines() {
+    return this.options.tool === 'line' && this.supportsLine();
+  }
+
   async detach() {
+    this.inputEl?.removeEventListener('pointerdown', this.trackShift, true);
+    this.inputEl?.removeEventListener('pointermove', this.trackShift, true);
+    this.inputEl = null;
     this.pointer.detach();
     if (this.backend === 'boox') await this.boox.stop();
   }
@@ -398,6 +425,11 @@ export class HandwritingService {
       return;
     }
     this.live.push(...points);
+    if (this.drawsLines()) {
+      this.live = straightLine(this.live, this.rect, this.shift);
+      // Too short a drag leaves only its start: a stray tap, not a line.
+      if (kind === 'end' && this.live.length < 2) this.live = [];
+    }
     if (kind === 'end' && this.live.length) {
       const target = this.targetOf(simplifyPoints(this.live));
       // Undo and redo follow the page last drawn on.

@@ -11,6 +11,7 @@ import {
   RiPencilLine,
   RiMarkPenLine,
 } from 'react-icons/ri';
+import { PiLineSegment } from 'react-icons/pi';
 
 import type { IconType } from 'react-icons';
 
@@ -22,6 +23,7 @@ import HandwritingOptions from './HandwritingOptions';
 const TOOLS: { tool: InkTool; label: string; Icon: IconType }[] = [
   { tool: 'pen', label: 'Pen', Icon: RiPencilLine },
   { tool: 'marker', label: 'Marker', Icon: RiMarkPenLine },
+  { tool: 'line', label: 'Line', Icon: PiLineSegment },
 ];
 
 const BAR =
@@ -44,6 +46,8 @@ interface HandwritingDockProps {
   onClose: () => void;
   tool: InkTool;
   onSelectTool: (tool: InkTool) => void;
+  /** False where the pen backend can't draw straight lines (BOOX). */
+  lineAvailable?: boolean;
   /** Bottom safe-area inset, filled with the dock's own background. */
   bottomInset?: number;
 }
@@ -64,6 +68,7 @@ export const HandwritingDock: React.FC<HandwritingDockProps> = ({
   onClose,
   tool,
   onSelectTool,
+  lineAvailable = true,
   bottomInset = 0,
 }) => {
   const _ = useTranslation();
@@ -74,6 +79,7 @@ export const HandwritingDock: React.FC<HandwritingDockProps> = ({
       select(value);
       setOptionsOpen(false);
     };
+  const tools = lineAvailable ? TOOLS : TOOLS.filter(({ tool: value }) => value !== 'line');
 
   return (
     <div
@@ -92,7 +98,7 @@ export const HandwritingDock: React.FC<HandwritingDockProps> = ({
         </div>
       )}
       <div className='flex items-center gap-2'>
-        {TOOLS.map(({ tool: value, label, Icon }) => {
+        {tools.map(({ tool: value, label, Icon }) => {
           const active = !erasing && tool === value;
           return (
             <button
