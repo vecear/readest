@@ -11,14 +11,16 @@ import {
   RiPencilLine,
   RiMarkPenLine,
 } from 'react-icons/ri';
-import { PiLineSegment } from 'react-icons/pi';
+import { PiLineSegment, PiTextT } from 'react-icons/pi';
 
 import type { IconType } from 'react-icons';
 
 import type { InkTool } from '@/services/handwriting/model';
+import type { TextboxSize } from '@/services/textbox/model';
 import { useTranslation } from '@/hooks/useTranslation';
 import AnnotationToolButton from '../annotator/AnnotationToolButton';
 import HandwritingOptions from './HandwritingOptions';
+import TextboxOptions from '../textbox/TextboxOptions';
 
 const TOOLS: { tool: InkTool; label: string; Icon: IconType }[] = [
   { tool: 'pen', label: 'Pen', Icon: RiPencilLine },
@@ -50,6 +52,15 @@ interface HandwritingDockProps {
   lineAvailable?: boolean;
   /** Bottom safe-area inset, filled with the dock's own background. */
   bottomInset?: number;
+  /** Offers the text box tool (fixed-layout books only). */
+  textAvailable?: boolean;
+  /** The text box tool is the active tool. */
+  textActive?: boolean;
+  onSelectText?: () => void;
+  textColor?: string;
+  textSize?: TextboxSize;
+  onSelectTextColor?: (color: string) => void;
+  onSelectTextSize?: (size: TextboxSize) => void;
 }
 
 /** Replaces the reader footer while drawing: tools, history, paging, save and close. */
@@ -70,6 +81,13 @@ export const HandwritingDock: React.FC<HandwritingDockProps> = ({
   onSelectTool,
   lineAvailable = true,
   bottomInset = 0,
+  textAvailable = false,
+  textActive = false,
+  onSelectText,
+  textColor = penColor,
+  textSize = 'medium',
+  onSelectTextColor,
+  onSelectTextSize,
 }) => {
   const _ = useTranslation();
   const [optionsOpen, setOptionsOpen] = useState(false);
@@ -79,7 +97,27 @@ export const HandwritingDock: React.FC<HandwritingDockProps> = ({
       select(value);
       setOptionsOpen(false);
     };
-  const tools = lineAvailable ? TOOLS : TOOLS.filter(({ tool: value }) => value !== 'line');
+  const inkTools = lineAvailable ? TOOLS : TOOLS.filter(({ tool: value }) => value !== 'line');
+  const tools = [
+    ...inkTools.map(({ tool: value, label, Icon }) => ({
+      key: value as string,
+      label,
+      Icon,
+      active: !erasing && !textActive && tool === value,
+      select: () => onSelectTool(value),
+    })),
+    ...(textAvailable
+      ? [
+          {
+            key: 'text',
+            label: 'Text',
+            Icon: PiTextT as IconType,
+            active: !erasing && textActive,
+            select: () => onSelectText?.(),
+          },
+        ]
+      : []),
+  ];
 
   return (
     <div
@@ -88,21 +126,29 @@ export const HandwritingDock: React.FC<HandwritingDockProps> = ({
     >
       {optionsOpen && (
         <div className='eink-bordered bg-base-100 border-base-300/50 not-eink:shadow-md absolute bottom-full start-3 mb-2 rounded-2xl border px-3 py-2'>
-          <HandwritingOptions
-            tool={tool}
-            color={penColor}
-            width={penWidth}
-            onSelectColor={choose(onSelectColor)}
-            onSelectWidth={onSelectWidth}
-          />
+          {textActive ? (
+            <TextboxOptions
+              color={textColor}
+              size={textSize}
+              onSelectColor={choose((color: string) => onSelectTextColor?.(color))}
+              onSelectSize={choose((size: TextboxSize) => onSelectTextSize?.(size))}
+            />
+          ) : (
+            <HandwritingOptions
+              tool={tool}
+              color={penColor}
+              width={penWidth}
+              onSelectColor={choose(onSelectColor)}
+              onSelectWidth={onSelectWidth}
+            />
+          )}
         </div>
       )}
       <div className='flex items-center gap-2'>
-        {tools.map(({ tool: value, label, Icon }) => {
-          const active = !erasing && tool === value;
+        {tools.map(({ key, label, Icon, active, select }) => {
           return (
             <button
-              key={value}
+              key={key}
               type='button'
               aria-label={_(label)}
               aria-pressed={active}
@@ -112,7 +158,7 @@ export const HandwritingDock: React.FC<HandwritingDockProps> = ({
                   setOptionsOpen((open) => !open);
                 } else {
                   setOptionsOpen(false);
-                  onSelectTool(value);
+                  select();
                 }
               }}
               className={clsx(
@@ -125,7 +171,7 @@ export const HandwritingDock: React.FC<HandwritingDockProps> = ({
               {active && (
                 <span
                   className='absolute bottom-1 h-0.5 w-3.5 rounded-full'
-                  style={{ backgroundColor: penColor }}
+                  style={{ backgroundColor: key === 'text' ? textColor : penColor }}
                 />
               )}
             </button>

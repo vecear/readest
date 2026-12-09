@@ -1,7 +1,13 @@
 import clsx from 'clsx';
 import React, { useMemo, useRef } from 'react';
 import { MdEdit, MdDelete, MdContentCopy } from 'react-icons/md';
-import { PiBookmarkSimple, PiHighlighter, PiNotePencil, PiScribbleLoop } from 'react-icons/pi';
+import {
+  PiBookmarkSimple,
+  PiHighlighter,
+  PiNotePencil,
+  PiScribbleLoop,
+  PiTextT,
+} from 'react-icons/pi';
 
 import { getDirFromUILanguage } from '@/utils/rtl';
 import { useEnv } from '@/context/EnvContext';
@@ -33,6 +39,7 @@ import { BooknoteTimeLabel } from './BooknoteTime';
 const kindOf = (item: BookNote) => {
   if (item.type === 'bookmark') return { label: 'Bookmark', Icon: PiBookmarkSimple };
   if (item.type === 'ink') return { label: 'Drawing', Icon: PiScribbleLoop };
+  if (item.type === 'textbox') return { label: 'Text Box', Icon: PiTextT };
   if (item.note) return { label: 'Note', Icon: PiNotePencil };
   return { label: 'Highlight', Icon: PiHighlighter };
 };

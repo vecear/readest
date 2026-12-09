@@ -1,0 +1,119 @@
+import type { BookNote } from '@/types/book';
+import { nextBooknoteStamp } from '@/utils/booknoteStamp';
+import { DEFAULT_TEXTBOX_WIDTH, MIN_TEXTBOX_WIDTH, type TextboxBox } from './model';
+
+export type TextboxNote = BookNote & { type: 'textbox'; box: TextboxBox };
+
+const round = (value: number) => Math.round(value * 10000) / 10000;
+const clamp01 = (value: number) => Math.min(1, Math.max(0, value));
+const finite = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isFinite(value);
+
+/**
+ * The box kept on its page: the corner inside the page, and a box near the
+ * right edge narrowed to fit rather than run off it.
+ */
+const fitBox = (box: TextboxBox): TextboxBox => {
+  const x = round(Math.min(clamp01(box.x), 1 - MIN_TEXTBOX_WIDTH));
+  return {
+    page: box.page,
+    x,
+    y: round(clamp01(box.y)),
+    w: round(Math.min(Math.max(box.w, MIN_TEXTBOX_WIDTH), 1 - x)),
+    fontSize: round(clamp01(box.fontSize)),
+  };
+};
+
+/** A textbox with geometry this app can place; foreign or broken data is skipped. */
+export const isTextboxNote = (note: BookNote): note is TextboxNote => {
+  if (note.type !== 'textbox') return false;
+  const box = note.box;
+  return (
+    !!box &&
+    Number.isInteger(box.page) &&
+    box.page >= 0 &&
+    finite(box.x) &&
+    finite(box.y) &&
+    finite(box.w) &&
+    finite(box.fontSize)
+  );
+};
+
+export interface NewTextbox {
+  id: string;
+  /** Section index (0-based) of the page. */
+  page: number;
+  x: number;
+  y: number;
+  w?: number;
+  fontSize: number;
+  color: string;
+  text: string;
+  /** CFI of the page's section, so the sidebar can go to it. */
+  cfi: string;
+  now?: number;
+}
+
+export const createTextboxNote = ({
+  id,
+  page,
+  x,
+  y,
+  w = DEFAULT_TEXTBOX_WIDTH,
+  fontSize,
+  color,
+  text,
+  cfi,
+  now = Date.now(),
+}: NewTextbox): TextboxNote => ({
+  id,
+  type: 'textbox',
+  cfi,
+  page: page + 1,
+  color,
+  note: text,
+  box: fitBox({ page, x, y, w, fontSize }),
+  createdAt: now,
+  updatedAt: now,
+});
+
+export interface TextboxPatch {
+  text?: string;
+  x?: number;
+  y?: number;
+  w?: number;
+  fontSize?: number;
+  color?: string;
+}
+
+export const updateTextboxNote = (
+  note: TextboxNote,
+  { text, color, ...geometry }: TextboxPatch,
+  now = Date.now(),
+): TextboxNote => ({
+  ...note,
+  note: text ?? note.note,
+  color: color ?? note.color,
+  box: fitBox({ ...note.box, ...geometry }),
+  updatedAt: nextBooknoteStamp(note, now),
+});
+
+/** Soft delete: the tombstone syncs, so the box goes on every device. */
+export const deleteTextboxNote = <T extends BookNote>(note: T, now = Date.now()): T => ({
+  ...note,
+  deletedAt: nextBooknoteStamp(note, now),
+});
+
+/** Live, non-blank textboxes on one page (section index). */
+export const textboxesOnPage = (notes: BookNote[], page: number): TextboxNote[] =>
+  notes.filter(
+    (note): note is TextboxNote =>
+      isTextboxNote(note) && !note.deletedAt && note.box.page === page && !!note.note.trim(),
+  );
+
+/** The notes with `note` in place of the one with its id, or added at the end. */
+export const upsertBooknote = (notes: BookNote[], note: BookNote): BookNote[] => {
+  const index = notes.findIndex((n) => n.id === note.id);
+  if (index === -1) return [...notes, note];
+  return notes.map((n, i) => (i === index ? note : n));
+};

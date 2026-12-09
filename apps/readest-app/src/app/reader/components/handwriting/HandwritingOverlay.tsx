@@ -1,12 +1,20 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 
 import { Insets } from '@/types/misc';
 import { eventDispatcher } from '@/utils/event';
 import { useTranslation } from '@/hooks/useTranslation';
 import { useReaderStore } from '@/store/readerStore';
+import { useBookData } from '@/store/bookDataStore';
+import { DEFAULT_HANDWRITING_COLOR } from '@/services/handwriting/model';
+import {
+  DEFAULT_TEXTBOX_SIZE,
+  TEXTBOX_FONT_SIZES,
+  type TextboxSize,
+} from '@/services/textbox/model';
 import { useHandwriting } from '../../hooks/useHandwriting';
 import HandwritingCanvas from './HandwritingCanvas';
 import { HandwritingDock } from './HandwritingBars';
+import TextboxOverlay, { type TextboxOverlayHandle } from '../textbox/TextboxOverlay';
 
 interface HandwritingOverlayProps {
   bookKey: string;
@@ -23,6 +31,19 @@ const HandwritingOverlay: React.FC<HandwritingOverlayProps> = ({ bookKey, gridIn
   const hw = useHandwriting(bookKey);
   const { visible, editable, enabled, setEnabled, setErasing, hitTest } = hw;
   const { setHoveredBookKey } = useReaderStore();
+  // Text boxes need a fixed page to sit on, and a pen backend that lets go of
+  // the page for typing (the BOOX one owns the panel while it is up).
+  const fixedLayout = !!useBookData(bookKey)?.isFixedLayout;
+  const textAvailable = fixedLayout && hw.lineAvailable !== false;
+  const [textMode, setTextMode] = useState(false);
+  const [textColor, setTextColor] = useState<string>(DEFAULT_HANDWRITING_COLOR);
+  const [textSize, setTextSize] = useState<TextboxSize>(DEFAULT_TEXTBOX_SIZE);
+  const textboxRef = useRef<TextboxOverlayHandle | null>(null);
+  const textActive = enabled && textMode && textAvailable;
+
+  useEffect(() => {
+    if (!enabled) setTextMode(false);
+  }, [enabled]);
 
   // Drawing is started from the header's instant annotation tools, which
   // leaves the reader's header and footer up; the dock takes their place, and
@@ -77,18 +98,29 @@ const HandwritingOverlay: React.FC<HandwritingOverlayProps> = ({ bookKey, gridIn
       <HandwritingCanvas
         layers={hw.layers}
         cellRect={hw.cellRect}
-        interactive={hw.enabled}
+        interactive={hw.enabled && !textActive}
         overlayRef={hw.containerRef}
         attach={hw.attach}
         detach={hw.detach}
       />
+      {fixedLayout && (
+        <TextboxOverlay
+          ref={textboxRef}
+          bookKey={bookKey}
+          active={textActive}
+          style={{ color: textColor, fontSize: TEXTBOX_FONT_SIZES[textSize] }}
+        />
+      )}
       {hw.enabled && (
         <HandwritingDock
           bottomInset={gridInsets.bottom}
           erasing={hw.erasing}
-          onToggleErase={() => hw.setErasing(!hw.erasing)}
-          onUndo={hw.undo}
-          onRedo={hw.redo}
+          onToggleErase={() => {
+            setTextMode(false);
+            hw.setErasing(!hw.erasing);
+          }}
+          onUndo={() => (textActive ? textboxRef.current?.undo() : hw.undo())}
+          onRedo={() => (textActive ? textboxRef.current?.redo() : hw.redo())}
           onTurnLeft={() => hw.turnPage('left')}
           onTurnRight={() => hw.turnPage('right')}
           penColor={hw.penColor}
@@ -105,8 +137,27 @@ const HandwritingOverlay: React.FC<HandwritingOverlayProps> = ({ bookKey, gridIn
           }}
           onClose={() => setEnabled(false)}
           tool={hw.tool}
-          onSelectTool={hw.selectTool}
+          onSelectTool={(tool) => {
+            setTextMode(false);
+            hw.selectTool(tool);
+          }}
           lineAvailable={hw.lineAvailable}
+          textAvailable={textAvailable}
+          textActive={textActive}
+          onSelectText={() => {
+            hw.setErasing(false);
+            setTextMode(true);
+          }}
+          textColor={textColor}
+          textSize={textSize}
+          onSelectTextColor={(color) => {
+            setTextColor(color);
+            textboxRef.current?.restyle({ color });
+          }}
+          onSelectTextSize={(size) => {
+            setTextSize(size);
+            textboxRef.current?.restyle({ fontSize: TEXTBOX_FONT_SIZES[size] });
+          }}
         />
       )}
     </>

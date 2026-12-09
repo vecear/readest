@@ -1,0 +1,151 @@
+// @vitest-environment happy-dom
+import { bookDataStoreHooks } from '@/__tests__/helpers/book-data-store-mock';
+import { act, renderHook } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { useTextboxes } from '@/app/reader/components/textbox/useTextboxes';
+import type { BookNote } from '@/types/book';
+
+const m = vi.hoisted(() => {
+  const state = { config: { booknotes: [] as BookNote[] } };
+  return {
+    state,
+    saveConfig: vi.fn(),
+    setConfig: vi.fn((_key: string, partial: { booknotes?: BookNote[] }) => {
+      state.config = { ...state.config, ...partial } as typeof state.config;
+    }),
+    getCFI: vi.fn((index: number) => `epubcfi(/6/${(index + 1) * 2}!)`),
+  };
+});
+
+vi.mock('@/store/bookDataStore', () => ({
+  ...bookDataStoreHooks(() => ({
+    getConfig: () => m.state.config,
+    setConfig: m.setConfig,
+    saveConfig: m.saveConfig,
+  })),
+}));
+vi.mock('@/store/readerStore', () => ({
+  useReaderStore: () => ({ getView: () => ({ getCFI: m.getCFI }) }),
+}));
+vi.mock('@/context/EnvContext', () => ({ useEnv: () => ({ envConfig: {} }) }));
+vi.mock('@/store/settingsStore', () => ({
+  useSettingsStore: { getState: () => ({ settings: {} }) },
+}));
+
+const style = { color: '#c2410c', fontSize: 0.022 };
+const notes = () => m.state.config.booknotes;
+
+const setup = () => renderHook(() => useTextboxes('book-1', style));
+
+beforeEach(() => {
+  m.state.config = { booknotes: [] };
+  vi.clearAllMocks();
+});
+
+describe('useTextboxes', () => {
+  it('saves a new box as one textbox booknote on its page', () => {
+    const { result } = setup();
+    act(() => result.current.create(4, 0.3, 0.6));
+    expect(result.current.editingId).toBeTruthy();
+    // Shown while typed, but nothing saved before the edit ends.
+    expect(result.current.boxes).toHaveLength(1);
+    expect(notes()).toHaveLength(0);
+    act(() => result.current.setEditText('打字筆記'));
+    act(() => result.current.commit());
+
+    expect(notes()).toHaveLength(1);
+    const note = notes()[0]!;
+    expect(note.type).toBe('textbox');
+    expect(note.note).toBe('打字筆記');
+    expect(note.color).toBe('#c2410c');
+    expect(note.cfi).toBe('epubcfi(/6/10!)');
+    expect(note.page).toBe(5);
+    expect(note.box).toMatchObject({ page: 4, x: 0.3, y: 0.6, fontSize: 0.022 });
+    expect(m.saveConfig).toHaveBeenCalled();
+    expect(result.current.editingId).toBeNull();
+  });
+
+  it('keeps nothing of a new box left blank', () => {
+    const { result } = setup();
+    act(() => result.current.create(0, 0.1, 0.1));
+    act(() => result.current.setEditText('   '));
+    act(() => result.current.commit());
+    expect(notes()).toHaveLength(0);
+    expect(result.current.boxes).toHaveLength(0);
+    expect(m.setConfig).not.toHaveBeenCalled();
+  });
+
+  const saved = () => {
+    const hook = setup();
+    act(() => hook.result.current.create(1, 0.2, 0.2));
+    act(() => hook.result.current.setEditText('first'));
+    act(() => hook.result.current.commit());
+    return { ...hook, id: notes()[0]!.id, first: notes()[0]! };
+  };
+
+  it('stamps an edit of the text', () => {
+    const { result, id, first } = saved();
+    act(() => result.current.startEdit(id));
+    expect(result.current.editText).toBe('first');
+    act(() => result.current.setEditText('second'));
+    act(() => result.current.commit());
+    expect(notes()).toHaveLength(1);
+    expect(notes()[0]!.note).toBe('second');
+    expect(notes()[0]!.updatedAt).toBeGreaterThan(first.updatedAt);
+  });
+
+  it('deletes a box emptied while editing', () => {
+    const { result, id } = saved();
+    act(() => result.current.startEdit(id));
+    act(() => result.current.setEditText(''));
+    act(() => result.current.commit());
+    expect(notes()[0]!.deletedAt).toBeTruthy();
+    expect(result.current.boxes).toHaveLength(0);
+  });
+
+  it('deletes a box from its button with a tombstone', () => {
+    const { result, id } = saved();
+    act(() => result.current.remove(id));
+    expect(notes()).toHaveLength(1);
+    expect(notes()[0]!.deletedAt).toBeTruthy();
+  });
+
+  it('moves and restyles the selected box', () => {
+    const { result, id } = saved();
+    act(() => result.current.move(id, 0.5, 0.7));
+    expect(notes()[0]!.box).toMatchObject({ x: 0.5, y: 0.7 });
+    act(() => result.current.startEdit(id));
+    act(() => result.current.commit());
+    act(() => result.current.restyle({ color: '#15803d', fontSize: 0.032 }));
+    expect(notes()[0]!.color).toBe('#15803d');
+    expect(notes()[0]!.box!.fontSize).toBe(0.032);
+  });
+
+  it('undoes and redoes its own changes', () => {
+    const { result } = saved();
+    act(() => result.current.undo());
+    expect(notes()[0]!.deletedAt).toBeTruthy();
+    act(() => result.current.redo());
+    expect(notes()[0]!.deletedAt).toBeFalsy();
+    expect(notes()[0]!.note).toBe('first');
+  });
+
+  it('leaves other notes alone', () => {
+    const highlight: BookNote = {
+      id: 'h1',
+      type: 'annotation',
+      cfi: 'epubcfi(/6/2!/4/2,/1:0,/1:5)',
+      note: '',
+      createdAt: 1,
+      updatedAt: 1,
+    };
+    m.state.config = { booknotes: [highlight] };
+    const { result } = setup();
+    act(() => result.current.create(0, 0.1, 0.1));
+    act(() => result.current.setEditText('x'));
+    act(() => result.current.commit());
+    expect(notes()[0]).toBe(highlight);
+    expect(notes()).toHaveLength(2);
+  });
+});

@@ -512,9 +512,9 @@ export function mergeRestyledAnnotation(existing: BookNote, restyled: BookNote):
 
 export type AnnotationFilterKind = 'all' | 'notes';
 
-/** Highlights, notes and handwriting: what the annotations hub lists. */
+/** Highlights, notes, handwriting and text boxes: what the annotations hub lists. */
 export const isAnnotationEntry = (note: BookNote) =>
-  note.type === 'annotation' || note.type === 'ink';
+  note.type === 'annotation' || note.type === 'ink' || note.type === 'textbox';
 
 export interface BooknoteFilter {
   kind: AnnotationFilterKind;

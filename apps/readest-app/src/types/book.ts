@@ -1,5 +1,6 @@
 import type { TTSPacks } from '@/utils/ttsPacks';
 import type { InkStroke } from '@/services/handwriting/model';
+import type { TextboxBox } from '@/services/textbox/model';
 import { BookMetadata } from '@/libs/document';
 import { TTSHighlightOptions } from '@/services/tts/types';
 import { TTSHighlightGranularity } from '@/services/tts/types';
@@ -28,7 +29,7 @@ export type BookFormat =
   | 'OPDSAUDIO'
   // Streaming audiobook from BookOrbit's audiobook API; filePath is bookorbit://<bookId> (#6224)
   | 'BOOKORBIT';
-export type BookNoteType = 'bookmark' | 'annotation' | 'excerpt' | 'notebook' | 'ink';
+export type BookNoteType = 'bookmark' | 'annotation' | 'excerpt' | 'notebook' | 'ink' | 'textbox';
 export type ReadingStatus = 'unread' | 'reading' | 'finished' | 'abandoned';
 export type HighlightStyle = 'highlight' | 'underline' | 'squiggly';
 // Predefined highlight colors, can be extended with custom hex colors
@@ -234,6 +235,11 @@ export interface BookNote {
    * services/handwriting.
    */
   ink?: InkStroke[];
+  /**
+   * Place of a `textbox` note on its fixed-layout page; its text is `note`.
+   * See services/textbox.
+   */
+  box?: TextboxBox;
   /**
    * Where a CrossPoint reader anchors this highlight, the way `xpointer0` is
    * KOReader's. Set on a clipping a reader synced, or by a Readest app for a

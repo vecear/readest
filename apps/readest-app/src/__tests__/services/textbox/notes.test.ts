@@ -1,0 +1,150 @@
+// @vitest-environment node
+import { describe, it, expect } from 'vitest';
+
+import {
+  createTextboxNote,
+  deleteTextboxNote,
+  isTextboxNote,
+  textboxesOnPage,
+  updateTextboxNote,
+  upsertBooknote,
+} from '@/services/textbox/notes';
+import { TEXTBOX_FONT_SIZES } from '@/services/textbox/model';
+import type { BookNote } from '@/types/book';
+
+const PAGE_CFI = 'epubcfi(/6/8!)';
+
+const make = (overrides: Partial<Parameters<typeof createTextboxNote>[0]> = {}) =>
+  createTextboxNote({
+    id: 'tb1',
+    page: 3,
+    x: 0.25,
+    y: 0.5,
+    fontSize: TEXTBOX_FONT_SIZES.medium,
+    color: '#1f6feb',
+    text: '筆記',
+    cfi: PAGE_CFI,
+    now: 1000,
+    ...overrides,
+  });
+
+describe('createTextboxNote', () => {
+  it('makes one textbox booknote on its page, with normalized geometry', () => {
+    const note = make();
+    expect(note.type).toBe('textbox');
+    expect(note.id).toBe('tb1');
+    expect(note.note).toBe('筆記');
+    expect(note.cfi).toBe(PAGE_CFI);
+    expect(note.color).toBe('#1f6feb');
+    // `page` is the 1-based page number, as on every other booknote.
+    expect(note.page).toBe(4);
+    expect(note.box!.page).toBe(3);
+    for (const v of [note.box!.x, note.box!.y, note.box!.w, note.box!.fontSize]) {
+      expect(v).toBeGreaterThanOrEqual(0);
+      expect(v).toBeLessThanOrEqual(1);
+    }
+    expect(note.box!.x).toBe(0.25);
+    expect(note.box!.y).toBe(0.5);
+    expect(note.createdAt).toBe(1000);
+    expect(note.updatedAt).toBe(1000);
+    expect(note.deletedAt).toBeUndefined();
+  });
+
+  it('keeps a box made off the page edge on the page', () => {
+    const note = make({ x: 1.4, y: -0.2 });
+    expect(note.box!.x).toBeLessThanOrEqual(1);
+    expect(note.box!.y).toBe(0);
+    // A box near the right edge narrows to fit instead of running off the page.
+    expect(note.box!.x + note.box!.w).toBeLessThanOrEqual(1);
+    expect(note.box!.w).toBeGreaterThan(0);
+  });
+
+  it('rounds geometry the way ink points are stored', () => {
+    const note = make({ x: 0.123456789, y: 0.987654321 });
+    expect(note.box!.x).toBe(0.1235);
+    expect(note.box!.y).toBe(0.9877);
+  });
+});
+
+describe('updateTextboxNote', () => {
+  it('changes the text and stamps the edit after the last change', () => {
+    const note = make();
+    const edited = updateTextboxNote(note, { text: '改過' }, 2000);
+    expect(edited.note).toBe('改過');
+    expect(edited.updatedAt).toBe(2000);
+    expect(edited.createdAt).toBe(1000);
+    expect(note.note).toBe('筆記');
+  });
+
+  it('stamps after a pulled note whose server clock runs ahead', () => {
+    const note = { ...make(), updatedAt: 5000 };
+    expect(updateTextboxNote(note, { text: 'x' }, 2000).updatedAt).toBe(5001);
+  });
+
+  it('moves, resizes text and recolors within the page', () => {
+    const note = make();
+    const moved = updateTextboxNote(
+      note,
+      { x: 0.6, y: 1.3, fontSize: TEXTBOX_FONT_SIZES.large, color: '#c2410c' },
+      2000,
+    );
+    expect(moved.box!.x).toBe(0.6);
+    expect(moved.box!.y).toBe(1);
+    expect(moved.box!.fontSize).toBe(TEXTBOX_FONT_SIZES.large);
+    expect(moved.color).toBe('#c2410c');
+    expect(moved.box!.page).toBe(3);
+    expect(moved.box!.x + moved.box!.w).toBeLessThanOrEqual(1);
+  });
+});
+
+describe('deleteTextboxNote', () => {
+  it('tombstones the note so the deletion syncs', () => {
+    const note = make();
+    const gone = deleteTextboxNote(note, 3000);
+    expect(gone.deletedAt).toBe(3000);
+    expect(gone.id).toBe(note.id);
+  });
+});
+
+describe('isTextboxNote and textboxesOnPage', () => {
+  const highlight: BookNote = {
+    id: 'h1',
+    type: 'annotation',
+    cfi: PAGE_CFI,
+    note: '',
+    createdAt: 1,
+    updatedAt: 1,
+  };
+
+  it('rejects a textbox whose geometry is missing or malformed', () => {
+    expect(isTextboxNote(make())).toBe(true);
+    expect(isTextboxNote(highlight)).toBe(false);
+    expect(isTextboxNote({ ...make(), box: undefined })).toBe(false);
+    expect(
+      isTextboxNote({ ...make(), box: { page: 1, x: 'a', y: 0, w: 0.2, fontSize: 0.02 } as never }),
+    ).toBe(false);
+  });
+
+  it('lists the live, non-blank textboxes of one page', () => {
+    const notes = [
+      highlight,
+      make({ id: 'a', page: 3 }),
+      make({ id: 'b', page: 4 }),
+      deleteTextboxNote(make({ id: 'c', page: 3 }), 2000),
+      make({ id: 'd', page: 3, text: '   ' }),
+    ];
+    expect(textboxesOnPage(notes, 3).map((n) => n.id)).toEqual(['a']);
+  });
+});
+
+describe('upsertBooknote', () => {
+  it('replaces a note by id and appends a new one, never mutating', () => {
+    const a = make({ id: 'a' });
+    const b = make({ id: 'b' });
+    const notes = [a];
+    const edited = updateTextboxNote(a, { text: 'new' }, 2000);
+    expect(upsertBooknote(notes, edited)).toEqual([edited]);
+    expect(upsertBooknote(notes, b)).toEqual([a, b]);
+    expect(notes).toEqual([a]);
+  });
+});

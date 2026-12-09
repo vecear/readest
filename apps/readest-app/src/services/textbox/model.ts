@@ -1,0 +1,33 @@
+/**
+ * Text boxes typed onto a fixed-layout page (PDF). Each box is one `textbox`
+ * booknote: its text in `note`, its color in `color`, and its place in `box`.
+ * Geometry is normalized to the page, like ink, so a box keeps its place and
+ * size on any device, zoom or window size.
+ */
+
+export interface TextboxBox {
+  /** The page (section index, 0-based) the box is on. */
+  page: number;
+  /** Top-left corner, 0..1 of the page width and height. */
+  x: number;
+  y: number;
+  /** Width as a fraction of the page width; the height follows the text. */
+  w: number;
+  /** Font size as a fraction of the page width. */
+  fontSize: number;
+}
+
+export type TextboxSize = 'small' | 'medium' | 'large';
+
+/** Font sizes offered in the toolbar, as a fraction of the page width. */
+export const TEXTBOX_FONT_SIZES: Record<TextboxSize, number> = {
+  small: 0.016,
+  medium: 0.022,
+  large: 0.032,
+};
+
+export const TEXTBOX_SIZES: TextboxSize[] = ['small', 'medium', 'large'];
+
+export const DEFAULT_TEXTBOX_SIZE: TextboxSize = 'medium';
+export const DEFAULT_TEXTBOX_WIDTH = 0.3;
+export const MIN_TEXTBOX_WIDTH = 0.05;
