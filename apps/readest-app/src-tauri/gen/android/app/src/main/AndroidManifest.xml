@@ -147,7 +147,7 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="com.googleusercontent.apps.209390247301-ctpmep68ppfa56r1b8tr35e4qi4p60kq" />
+                <data android:scheme="com.googleusercontent.apps.820706271249-pescav4k3qe58o665l23a6l6f2cju52b" />
             </intent-filter>
 
             <!-- OneDrive OAuth redirect. Mirrors the deep-link.mobile scheme in
@@ -212,7 +212,7 @@
                 <action android:name="org.chromium.arc.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="com.googleusercontent.apps.209390247301-ctpmep68ppfa56r1b8tr35e4qi4p60kq" />
+                <data android:scheme="com.googleusercontent.apps.820706271249-pescav4k3qe58o665l23a6l6f2cju52b" />
                 
                 
                 
