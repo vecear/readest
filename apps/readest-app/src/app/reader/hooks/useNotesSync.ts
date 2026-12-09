@@ -10,6 +10,7 @@ import { getXPointerFromCFI, getCFIFromXPointer, getCFIFromXPointerRange } from 
 import { getCFIFromCrossPointAnchor, getCrossPointAnchorFromCFI } from '@/utils/crosspointClipping';
 import { getIndexFromCfi } from '@/utils/cfi';
 import { incomingNoteWins, nextBooknoteStamp } from '@/utils/booknoteStamp';
+import { syncsWithReadestCloud } from '@/services/textbox/cloudSync';
 import { removeBookNoteOverlays } from '../utils/annotatorUtil';
 
 export const useNotesSync = (bookKey: string) => {
@@ -200,7 +201,7 @@ export const useNotesSync = (bookKey: string) => {
     const book = getBookData(bookKey)?.book;
     if (!config?.location || !book || !user) return {};
 
-    const bookNotes = config.booknotes ?? [];
+    const bookNotes = (config.booknotes ?? []).filter(syncsWithReadestCloud);
     // A note without an xpointer goes until it has had its try, and a highlight
     // without a CrossPoint anchor likewise; a drawing never gets an xpointer (see
     // populateXPointersForPush), so it goes only when it changed.
@@ -337,7 +338,9 @@ export const useNotesSync = (bookKey: string) => {
       const view = getView(bookKey);
       const book = getBookData(bookKey)?.book;
       const newNotes = syncedNotes.filter(
-        (note) => note.bookHash === book?.hash || note.metaHash === book?.metaHash,
+        (note) =>
+          (note.bookHash === book?.hash || note.metaHash === book?.metaHash) &&
+          syncsWithReadestCloud(note),
       );
       if (!newNotes.length) return;
       // Convert xpointer-only notes (from KOReader) to CFI
