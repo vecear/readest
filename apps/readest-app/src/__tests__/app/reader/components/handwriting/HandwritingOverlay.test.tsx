@@ -39,6 +39,13 @@ vi.mock('@/app/reader/hooks/useHandwriting', () => ({
 }));
 
 vi.mock('@/hooks/useTranslation', () => ({ useTranslation: () => (key: string) => key }));
+vi.mock('@/app/reader/components/textbox/useTextboxStyle', () => ({
+  useTextboxStyle: () => ({
+    style: { color: '#e11d48', pt: 10 },
+    setColor: vi.fn(),
+    setPt: vi.fn(),
+  }),
+}));
 
 vi.mock('@/store/readerStore', () => ({
   useReaderStore: () => ({ setHoveredBookKey: h.setHoveredBookKey }),

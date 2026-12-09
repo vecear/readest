@@ -33,10 +33,12 @@ vi.mock('@/store/settingsStore', () => ({
   useSettingsStore: { getState: () => ({ settings: {} }) },
 }));
 
-const style = { color: '#c2410c', fontSize: 0.022 };
+const style = { color: '#c2410c', pt: 11 };
 const notes = () => m.state.config.booknotes;
+// Page 4 is a landscape page; every other page is US Letter.
+const pageWidthPt = (page: number) => (page === 4 ? 792 : 612);
 
-const setup = () => renderHook(() => useTextboxes('book-1', style));
+const setup = () => renderHook(() => useTextboxes('book-1', style, pageWidthPt));
 
 beforeEach(() => {
   m.state.config = { booknotes: [] };
@@ -61,7 +63,9 @@ describe('useTextboxes', () => {
     expect(note.color).toBe('#c2410c');
     expect(note.cfi).toBe('epubcfi(/6/10!)');
     expect(note.page).toBe(5);
-    expect(note.box).toMatchObject({ page: 4, x: 0.3, y: 0.6, fontSize: 0.022 });
+    expect(note.box).toMatchObject({ page: 4, x: 0.3, y: 0.6 });
+    // 11 pt on a 792 pt wide page, stored as a fraction of the page width.
+    expect(note.box!.fontSize).toBeCloseTo(11 / 792, 4);
     expect(m.saveConfig).toHaveBeenCalled();
     expect(result.current.editingId).toBeNull();
   });
@@ -117,9 +121,41 @@ describe('useTextboxes', () => {
     expect(notes()[0]!.box).toMatchObject({ x: 0.5, y: 0.7 });
     act(() => result.current.startEdit(id));
     act(() => result.current.commit());
-    act(() => result.current.restyle({ color: '#15803d', fontSize: 0.032 }));
+    act(() => result.current.restyle({ color: '#15803d', pt: 24 }));
     expect(notes()[0]!.color).toBe('#15803d');
-    expect(notes()[0]!.box!.fontSize).toBe(0.032);
+    expect(notes()[0]!.box!.fontSize).toBeCloseTo(24 / 612, 4);
+  });
+
+  it('reports the selected box style in points, nearest offered size', () => {
+    const { result, rerender, id } = saved();
+    act(() => result.current.deselect());
+    expect(result.current.selectedStyle).toBeNull();
+    act(() => result.current.startEdit(id));
+    expect(result.current.selectedStyle).toEqual({ color: '#c2410c', pt: 11 });
+    act(() => result.current.restyle({ pt: 8 }));
+    // The stubbed store does not re-render on a write, as the real one does.
+    rerender();
+    expect(result.current.selectedStyle).toEqual({ color: '#c2410c', pt: 8 });
+    act(() => result.current.deselect());
+    expect(result.current.selectedStyle).toBeNull();
+  });
+
+  it('undoes and redoes a restyle', () => {
+    const { result, id } = saved();
+    act(() => result.current.startEdit(id));
+    act(() => result.current.commit());
+    act(() => result.current.restyle({ color: '#2563eb' }));
+    act(() => result.current.restyle({ pt: 16 }));
+    expect(notes()[0]!.box!.fontSize).toBeCloseTo(16 / 612, 4);
+    act(() => result.current.undo());
+    expect(notes()[0]!.box!.fontSize).toBeCloseTo(11 / 612, 4);
+    expect(notes()[0]!.color).toBe('#2563eb');
+    act(() => result.current.undo());
+    expect(notes()[0]!.color).toBe('#c2410c');
+    act(() => result.current.redo());
+    act(() => result.current.redo());
+    expect(notes()[0]!.color).toBe('#2563eb');
+    expect(notes()[0]!.box!.fontSize).toBeCloseTo(16 / 612, 4);
   });
 
   it('undoes and redoes its own changes', () => {

@@ -51,6 +51,7 @@ import {
   DEFAULT_MARKER_COLOR,
   DEFAULT_MARKER_WIDTH,
 } from './handwriting/model';
+import { DEFAULT_TEXTBOX_COLOR, DEFAULT_TEXTBOX_PT } from './textbox/style';
 import { DEFAULT_ANNOTATION_TOOLBAR_ITEMS } from '@/utils/annotationToolbar';
 import { DEFAULT_PARAGRAPH_GAP_SEC, DEFAULT_SENTENCE_GAP_SEC } from './tts/gap';
 
@@ -375,6 +376,8 @@ export const DEFAULT_READSETTINGS: ReadSettings = {
   handwritingTool: 'pen',
   handwritingMarkerColor: DEFAULT_MARKER_COLOR,
   handwritingMarkerWidth: DEFAULT_MARKER_WIDTH,
+  textboxColor: DEFAULT_TEXTBOX_COLOR,
+  textboxFontPt: DEFAULT_TEXTBOX_PT,
   highlightStyle: 'highlight',
   highlightStyles: {
     highlight: 'yellow',

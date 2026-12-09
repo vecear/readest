@@ -1,0 +1,57 @@
+// @vitest-environment happy-dom
+import { act, renderHook } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { useTextboxStyle } from '@/app/reader/components/textbox/useTextboxStyle';
+import { DEFAULT_TEXTBOX_COLOR, DEFAULT_TEXTBOX_PT } from '@/services/textbox/style';
+
+const m = vi.hoisted(() => ({
+  settings: { globalReadSettings: {} as Record<string, unknown> },
+  saveSysSettings: vi.fn(),
+}));
+
+vi.mock('@/store/settingsStore', () => ({
+  useSettingsStore: () => ({ settings: m.settings }),
+}));
+vi.mock('@/context/EnvContext', () => ({ useEnv: () => ({ envConfig: { env: 'test' } }) }));
+vi.mock('@/helpers/settings', () => ({ saveSysSettings: m.saveSysSettings }));
+
+beforeEach(() => {
+  m.settings = { globalReadSettings: { handwritingColor: '#1a1a1a' } };
+  m.saveSysSettings.mockClear();
+});
+
+describe('useTextboxStyle', () => {
+  it('starts with red 10 pt when nothing was saved', () => {
+    const { result } = renderHook(() => useTextboxStyle());
+    expect(result.current.style).toEqual({ color: DEFAULT_TEXTBOX_COLOR, pt: DEFAULT_TEXTBOX_PT });
+    expect(DEFAULT_TEXTBOX_COLOR).toBe('#e11d48');
+    expect(DEFAULT_TEXTBOX_PT).toBe(10);
+  });
+
+  it('uses the color and size saved last time', () => {
+    m.settings.globalReadSettings = { textboxColor: '#2563eb', textboxFontPt: 8 };
+    const { result } = renderHook(() => useTextboxStyle());
+    expect(result.current.style).toEqual({ color: '#2563eb', pt: 8 });
+  });
+
+  it('saves a picked color and size into the read settings, keeping the rest', () => {
+    const { result } = renderHook(() => useTextboxStyle());
+    act(() => result.current.setColor('#16a34a'));
+    expect(m.saveSysSettings).toHaveBeenLastCalledWith({ env: 'test' }, 'globalReadSettings', {
+      handwritingColor: '#1a1a1a',
+      textboxColor: '#16a34a',
+    });
+    act(() => result.current.setPt(14));
+    expect(m.saveSysSettings).toHaveBeenLastCalledWith({ env: 'test' }, 'globalReadSettings', {
+      handwritingColor: '#1a1a1a',
+      textboxFontPt: 14,
+    });
+  });
+
+  it('keeps a saved size off the list as its nearest offered size', () => {
+    m.settings.globalReadSettings = { textboxFontPt: 13.4 };
+    const { result } = renderHook(() => useTextboxStyle());
+    expect(result.current.style.pt).toBe(14);
+  });
+});

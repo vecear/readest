@@ -16,11 +16,12 @@ import {
   type TextboxNote,
   type TextboxPatch,
 } from '@/services/textbox/notes';
+import { fontSizeToPt, nearestPt, ptToFontSize } from '@/services/textbox/style';
 
 export interface TextboxStyle {
   color: string;
-  /** Fraction of the page width. */
-  fontSize: number;
+  /** Font size in points; stored per box as a fraction of its page width. */
+  pt: number;
 }
 
 /**
@@ -28,7 +29,12 @@ export interface TextboxStyle {
  * as a draft until its first edit ends, so a tap that types nothing leaves no
  * note behind. Every change is written to the book config and saved at once.
  */
-export function useTextboxes(bookKey: string, style: TextboxStyle) {
+export function useTextboxes(
+  bookKey: string,
+  style: TextboxStyle,
+  /** A page's width in points, to turn a size in points into a page fraction. */
+  pageWidthPt: (page: number) => number,
+) {
   const getConfig = useBookDataStore((s) => s.getConfig);
   const setConfig = useBookDataStore((s) => s.setConfig);
   const saveConfig = useBookDataStore((s) => s.saveConfig);
@@ -89,7 +95,7 @@ export function useTextboxes(bookKey: string, style: TextboxStyle) {
         page,
         x,
         y,
-        fontSize: style.fontSize,
+        fontSize: ptToFontSize(style.pt, pageWidthPt(page)),
         color: style.color,
         text: '',
         cfi,
@@ -99,7 +105,7 @@ export function useTextboxes(bookKey: string, style: TextboxStyle) {
       setEditingId(note.id);
       setSelectedId(note.id);
     },
-    [getView, bookKey, style.fontSize, style.color],
+    [getView, bookKey, style.pt, style.color, pageWidthPt],
   );
 
   const startEdit = useCallback(
@@ -157,10 +163,24 @@ export function useTextboxes(bookKey: string, style: TextboxStyle) {
   /** Applies a color or size picked in the toolbar to the selected box. */
   const restyle = useCallback(
     (update: Partial<TextboxStyle>) => {
-      if (selectedId) patch(selectedId, update);
+      const selected = selectedId && boxes.find((b) => b.id === selectedId);
+      if (!selected) return;
+      const { color, pt } = update;
+      patch(selected.id, {
+        ...(color !== undefined && { color }),
+        ...(pt !== undefined && { fontSize: ptToFontSize(pt, pageWidthPt(selected.box.page)) }),
+      });
     },
-    [selectedId, patch],
+    [selectedId, boxes, patch, pageWidthPt],
   );
+
+  /** The selected box's color and size, as the toolbar offers them. */
+  const selectedStyle = useMemo((): TextboxStyle | null => {
+    const selected = selectedId ? boxes.find((b) => b.id === selectedId) : null;
+    if (!selected) return null;
+    const pt = nearestPt(fontSizeToPt(selected.box.fontSize, pageWidthPt(selected.box.page)));
+    return { color: selected.color ?? style.color, pt };
+  }, [selectedId, boxes, pageWidthPt, style.color]);
 
   const remove = useCallback(
     (id: string) => {
@@ -192,6 +212,7 @@ export function useTextboxes(bookKey: string, style: TextboxStyle) {
     boxes,
     editingId,
     selectedId,
+    selectedStyle,
     editText,
     setEditText,
     create,

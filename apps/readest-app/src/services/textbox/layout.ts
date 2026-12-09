@@ -1,11 +1,23 @@
 import { screenToPage, type PageRect, type Point2D } from '@/services/handwriting/coords';
 import type { TextboxBox } from './model';
+import { FALLBACK_PAGE_WIDTH_PT } from './style';
 
 /** One page frame on screen: its section index and window rect (CSS px). */
 export interface PageFrame {
   index: number;
   rect: PageRect;
+  /** The page's own width in points (PDF pages only). */
+  widthPt?: number;
 }
+
+/**
+ * The width in points of a page, for converting a size in points: the page's
+ * own, else that of a page on screen, else A4 (books that are not PDFs).
+ */
+export const pageWidthPt = (frames: PageFrame[], page: number): number =>
+  frames.find((f) => f.index === page)?.widthPt ??
+  frames.find((f) => f.widthPt)?.widthPt ??
+  FALLBACK_PAGE_WIDTH_PT;
 
 export interface PlacedTextbox {
   left: number;

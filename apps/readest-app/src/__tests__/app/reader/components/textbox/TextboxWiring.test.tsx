@@ -3,7 +3,6 @@ import { act, cleanup, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import HandwritingOverlay from '@/app/reader/components/handwriting/HandwritingOverlay';
-import { TEXTBOX_FONT_SIZES } from '@/services/textbox/model';
 
 type Props = Record<string, unknown> & { [key: string]: (...args: unknown[]) => unknown };
 
@@ -16,6 +15,13 @@ const h = vi.hoisted(() => ({
   overlay: null as Props | null,
   handle: { undo: vi.fn(), redo: vi.fn(), restyle: vi.fn() },
   hw: { undo: vi.fn(), redo: vi.fn(), selectTool: vi.fn(), setErasing: vi.fn() },
+  saved: { color: '#e11d48', pt: 10 },
+  setColor: vi.fn(),
+  setPt: vi.fn(),
+}));
+
+vi.mock('@/app/reader/components/textbox/useTextboxStyle', () => ({
+  useTextboxStyle: () => ({ style: h.saved, setColor: h.setColor, setPt: h.setPt }),
 }));
 
 vi.mock('@/app/reader/hooks/useHandwriting', () => ({
@@ -84,6 +90,7 @@ beforeEach(() => {
   h.fixedLayout = true;
   h.lineAvailable = true;
   h.dock = h.canvas = h.overlay = null;
+  h.saved = { color: '#e11d48', pt: 10 };
   vi.clearAllMocks();
 });
 afterEach(cleanup);
@@ -126,15 +133,37 @@ describe('text boxes in the handwriting overlay', () => {
     expect(h.canvas!['interactive']).toBe(true);
   });
 
-  it('applies the picked color and size to new boxes and the selected one', () => {
+  it('starts new boxes with the color and size saved last time', () => {
+    h.saved = { color: '#2563eb', pt: 8 };
+    renderOverlay();
+    expect(h.overlay!['style']).toEqual({ color: '#2563eb', pt: 8 });
+    expect(dock()['textColor']).toBe('#2563eb');
+    expect(dock()['textPt']).toBe(8);
+  });
+
+  it('saves the picked color and size and applies them to the selected box', () => {
     renderOverlay();
     act(() => void dock()['onSelectText']!());
     act(() => void dock()['onSelectTextColor']!('#c2410c'));
-    act(() => void dock()['onSelectTextSize']!('large'));
-    expect(h.overlay!['style']).toEqual({ color: '#c2410c', fontSize: TEXTBOX_FONT_SIZES.large });
+    act(() => void dock()['onSelectTextPt']!(14));
+    expect(h.setColor).toHaveBeenCalledWith('#c2410c');
+    expect(h.setPt).toHaveBeenCalledWith(14);
     expect(h.handle.restyle).toHaveBeenCalledWith({ color: '#c2410c' });
-    expect(h.handle.restyle).toHaveBeenCalledWith({ fontSize: TEXTBOX_FONT_SIZES.large });
-    expect(dock()['textSize']).toBe('large');
+    expect(h.handle.restyle).toHaveBeenCalledWith({ pt: 14 });
+  });
+
+  it('shows the selected box’s own color and size in the dock', () => {
+    renderOverlay();
+    act(() => void dock()['onSelectText']!());
+    const report = h.overlay!['onSelectedStyleChange'] as (s: unknown) => void;
+    act(() => report({ color: '#7c3aed', pt: 18 }));
+    expect(dock()['textColor']).toBe('#7c3aed');
+    expect(dock()['textPt']).toBe(18);
+    // New boxes keep the saved style.
+    expect(h.overlay!['style']).toEqual({ color: '#e11d48', pt: 10 });
+    act(() => report(null));
+    expect(dock()['textColor']).toBe('#e11d48');
+    expect(dock()['textPt']).toBe(10);
   });
 
   it('offers no text tool and shows no boxes in a reflowable book', () => {

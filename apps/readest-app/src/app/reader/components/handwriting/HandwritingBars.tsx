@@ -16,7 +16,7 @@ import { PiLineSegment, PiTextT } from 'react-icons/pi';
 import type { IconType } from 'react-icons';
 
 import type { InkTool } from '@/services/handwriting/model';
-import type { TextboxSize } from '@/services/textbox/model';
+import { DEFAULT_TEXTBOX_PT } from '@/services/textbox/style';
 import { useTranslation } from '@/hooks/useTranslation';
 import AnnotationToolButton from '../annotator/AnnotationToolButton';
 import HandwritingOptions from './HandwritingOptions';
@@ -58,9 +58,10 @@ interface HandwritingDockProps {
   textActive?: boolean;
   onSelectText?: () => void;
   textColor?: string;
-  textSize?: TextboxSize;
+  /** Text font size in points. */
+  textPt?: number;
   onSelectTextColor?: (color: string) => void;
-  onSelectTextSize?: (size: TextboxSize) => void;
+  onSelectTextPt?: (pt: number) => void;
 }
 
 /** Replaces the reader footer while drawing: tools, history, paging, save and close. */
@@ -85,9 +86,9 @@ export const HandwritingDock: React.FC<HandwritingDockProps> = ({
   textActive = false,
   onSelectText,
   textColor = penColor,
-  textSize = 'medium',
+  textPt = DEFAULT_TEXTBOX_PT,
   onSelectTextColor,
-  onSelectTextSize,
+  onSelectTextPt,
 }) => {
   const _ = useTranslation();
   const [optionsOpen, setOptionsOpen] = useState(false);
@@ -125,13 +126,17 @@ export const HandwritingDock: React.FC<HandwritingDockProps> = ({
       style={{ paddingBottom: bottomInset }}
     >
       {optionsOpen && (
-        <div className='eink-bordered bg-base-100 border-base-300/50 not-eink:shadow-md absolute bottom-full start-3 mb-2 rounded-2xl border px-3 py-2'>
+        <div
+          data-testid='handwriting-options'
+          className='eink-bordered bg-base-100 border-base-300/50 not-eink:shadow-md absolute bottom-full start-3 mb-2 max-w-[calc(100vw-1.5rem)] rounded-2xl border px-3 py-2'
+        >
           {textActive ? (
             <TextboxOptions
               color={textColor}
-              size={textSize}
+              pt={textPt}
               onSelectColor={choose((color: string) => onSelectTextColor?.(color))}
-              onSelectSize={choose((size: TextboxSize) => onSelectTextSize?.(size))}
+              onPickCustomColor={(color) => onSelectTextColor?.(color)}
+              onSelectPt={(pt) => onSelectTextPt?.(pt)}
             />
           ) : (
             <HandwritingOptions

@@ -103,6 +103,9 @@ export interface ReadSettings {
   handwritingTool: InkTool;
   handwritingMarkerColor: string;
   handwritingMarkerWidth: number;
+  /** Text color and font size (pt) for new text boxes, remembered per install. */
+  textboxColor: string;
+  textboxFontPt: number;
 }
 
 export interface KOSyncSettings {

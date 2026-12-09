@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, it, expect } from 'vitest';
 
-import { frameAt, placeTextbox, pointOnPage } from '@/services/textbox/layout';
+import { frameAt, pageWidthPt, placeTextbox, pointOnPage } from '@/services/textbox/layout';
 
 const rect = { left: 100, top: 50, width: 600, height: 800 };
 
@@ -49,5 +49,27 @@ describe('frameAt', () => {
   it('finds nothing off the pages', () => {
     expect(frameAt(frames, { x: 700, y: 100 })).toBeNull();
     expect(frameAt([], { x: 1, y: 1 })).toBeNull();
+  });
+});
+
+describe('pageWidthPt', () => {
+  const r = { left: 0, top: 0, width: 300, height: 400 };
+
+  it('takes the width in points of the box’s own page', () => {
+    const frames = [
+      { index: 4, rect: r, widthPt: 612 },
+      { index: 5, rect: r, widthPt: 842 },
+    ];
+    expect(pageWidthPt(frames, 5)).toBe(842);
+    expect(pageWidthPt(frames, 4)).toBe(612);
+  });
+
+  it('borrows a page on screen when its own page is not loaded', () => {
+    expect(pageWidthPt([{ index: 4, rect: r, widthPt: 612 }], 9)).toBe(612);
+  });
+
+  it('falls back to A4 where pages carry no size (not a PDF)', () => {
+    expect(pageWidthPt([{ index: 0, rect: r }], 0)).toBe(595);
+    expect(pageWidthPt([], 0)).toBe(595);
   });
 });

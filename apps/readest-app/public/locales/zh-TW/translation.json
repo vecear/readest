@@ -3057,5 +3057,13 @@
   "Decrease Translation Opacity": "降低譯文不透明度",
   "Text Box": "文字框",
   "Medium": "中",
-  "Type here": "在此輸入文字"
+  "Type here": "在此輸入文字",
+  "Custom Color": "自訂顏色",
+  "Decrease Font Size": "縮小字號",
+  "Increase Font Size": "放大字號",
+  "Export Annotated PDF": "匯出含註解的 PDF",
+  "Exporting annotated PDF…": "正在匯出含註解的 PDF…",
+  "The annotated PDF was not saved.": "含註解的 PDF 沒有儲存。",
+  "This PDF is encrypted; an annotated copy cannot be made.": "這份 PDF 有加密，無法匯出含註解的副本。",
+  "Failed to export annotated PDF.": "匯出含註解的 PDF 失敗。"
 }

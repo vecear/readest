@@ -5,16 +5,12 @@ import { eventDispatcher } from '@/utils/event';
 import { useTranslation } from '@/hooks/useTranslation';
 import { useReaderStore } from '@/store/readerStore';
 import { useBookData } from '@/store/bookDataStore';
-import { DEFAULT_HANDWRITING_COLOR } from '@/services/handwriting/model';
-import {
-  DEFAULT_TEXTBOX_SIZE,
-  TEXTBOX_FONT_SIZES,
-  type TextboxSize,
-} from '@/services/textbox/model';
 import { useHandwriting } from '../../hooks/useHandwriting';
 import HandwritingCanvas from './HandwritingCanvas';
 import { HandwritingDock } from './HandwritingBars';
 import TextboxOverlay, { type TextboxOverlayHandle } from '../textbox/TextboxOverlay';
+import { useTextboxStyle } from '../textbox/useTextboxStyle';
+import type { TextboxStyle } from '../textbox/useTextboxes';
 
 interface HandwritingOverlayProps {
   bookKey: string;
@@ -36,8 +32,10 @@ const HandwritingOverlay: React.FC<HandwritingOverlayProps> = ({ bookKey, gridIn
   const fixedLayout = !!useBookData(bookKey)?.isFixedLayout;
   const textAvailable = fixedLayout && hw.lineAvailable !== false;
   const [textMode, setTextMode] = useState(false);
-  const [textColor, setTextColor] = useState<string>(DEFAULT_HANDWRITING_COLOR);
-  const [textSize, setTextSize] = useState<TextboxSize>(DEFAULT_TEXTBOX_SIZE);
+  // New boxes take the saved style; the dock shows the selected box's own.
+  const textStyle = useTextboxStyle();
+  const [selectedTextStyle, setSelectedTextStyle] = useState<TextboxStyle | null>(null);
+  const shownTextStyle = selectedTextStyle ?? textStyle.style;
   const textboxRef = useRef<TextboxOverlayHandle | null>(null);
   const textActive = enabled && textMode && textAvailable;
 
@@ -108,7 +106,8 @@ const HandwritingOverlay: React.FC<HandwritingOverlayProps> = ({ bookKey, gridIn
           ref={textboxRef}
           bookKey={bookKey}
           active={textActive}
-          style={{ color: textColor, fontSize: TEXTBOX_FONT_SIZES[textSize] }}
+          style={textStyle.style}
+          onSelectedStyleChange={setSelectedTextStyle}
         />
       )}
       {hw.enabled && (
@@ -148,15 +147,15 @@ const HandwritingOverlay: React.FC<HandwritingOverlayProps> = ({ bookKey, gridIn
             hw.setErasing(false);
             setTextMode(true);
           }}
-          textColor={textColor}
-          textSize={textSize}
+          textColor={shownTextStyle.color}
+          textPt={shownTextStyle.pt}
           onSelectTextColor={(color) => {
-            setTextColor(color);
+            textStyle.setColor(color);
             textboxRef.current?.restyle({ color });
           }}
-          onSelectTextSize={(size) => {
-            setTextSize(size);
-            textboxRef.current?.restyle({ fontSize: TEXTBOX_FONT_SIZES[size] });
+          onSelectTextPt={(pt) => {
+            textStyle.setPt(pt);
+            textboxRef.current?.restyle({ pt });
           }}
         />
       )}

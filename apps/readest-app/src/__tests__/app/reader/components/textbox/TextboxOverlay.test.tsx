@@ -9,27 +9,42 @@ const m = vi.hoisted(() => ({
   frames: [] as {
     index: number;
     rect: { left: number; top: number; width: number; height: number };
+    widthPt?: number;
   }[],
   selectedId: null as string | null,
+  selectedStyle: null as { color: string; pt: number } | null,
   boxes: [] as unknown[],
   deselect: vi.fn(),
+  format: 'PDF',
+  withPoints: undefined as boolean | undefined,
+  pageWidthPt: null as ((page: number) => number) | null,
 }));
 
 vi.mock('@/app/reader/components/textbox/usePageFrames', () => ({
-  usePageFrames: () => ({ origin: { left: 0, top: 0 }, frames: m.frames }),
+  usePageFrames: (_key: string, _el: unknown, withPoints?: boolean) => {
+    m.withPoints = withPoints;
+    return { origin: { left: 0, top: 0 }, frames: m.frames };
+  },
+}));
+vi.mock('@/store/bookDataStore', () => ({
+  useBookData: () => ({ isFixedLayout: true, book: { format: m.format } }),
 }));
 vi.mock('@/app/reader/components/textbox/useTextboxes', () => ({
-  useTextboxes: () => ({
-    boxes: m.boxes,
-    selectedId: m.selectedId,
-    editingId: null,
-    editText: '',
-    deselect: m.deselect,
-    commit: vi.fn(),
-    undo: vi.fn(),
-    redo: vi.fn(),
-    restyle: vi.fn(),
-  }),
+  useTextboxes: (_key: string, _style: unknown, pageWidthPt: (page: number) => number) => {
+    m.pageWidthPt = pageWidthPt;
+    return {
+      boxes: m.boxes,
+      selectedId: m.selectedId,
+      selectedStyle: m.selectedStyle,
+      editingId: null,
+      editText: '',
+      deselect: m.deselect,
+      commit: vi.fn(),
+      undo: vi.fn(),
+      redo: vi.fn(),
+      restyle: vi.fn(),
+    };
+  },
 }));
 vi.mock('@/app/reader/components/textbox/TextboxLayer', () => ({ default: () => null }));
 vi.mock('@/store/readerStore', () => ({ useReaderStore: () => ({ getView: () => null }) }));
@@ -48,12 +63,23 @@ const box = (id: string, page: number) =>
     now: 1,
   });
 
+const onSelectedStyle = vi.fn();
 const renderOverlay = () =>
-  render(<TextboxOverlay bookKey='book-1' active style={{ color: '#1a1a1a', fontSize: 0.022 }} />);
+  render(
+    <TextboxOverlay
+      bookKey='book-1'
+      active
+      style={{ color: '#1a1a1a', pt: 10 }}
+      onSelectedStyleChange={onSelectedStyle}
+    />,
+  );
 
 beforeEach(() => {
   m.boxes = [box('a', 0), box('b', 1)];
   m.deselect.mockClear();
+  onSelectedStyle.mockClear();
+  m.format = 'PDF';
+  m.selectedStyle = null;
 });
 afterEach(cleanup);
 
@@ -78,5 +104,38 @@ describe('TextboxOverlay', () => {
     m.frames = [];
     renderOverlay();
     expect(m.deselect).not.toHaveBeenCalled();
+  });
+
+  it('converts points with the PDF page’s own width', () => {
+    m.selectedId = null;
+    m.frames = [
+      { index: 0, rect, widthPt: 612 },
+      { index: 1, rect, widthPt: 842 },
+    ];
+    renderOverlay();
+    expect(m.withPoints).toBe(true);
+    expect(m.pageWidthPt!(1)).toBe(842);
+    expect(m.pageWidthPt!(0)).toBe(612);
+  });
+
+  it('uses the A4 width for books that are not PDFs', () => {
+    m.format = 'CBZ';
+    m.selectedId = null;
+    m.frames = [{ index: 0, rect }];
+    renderOverlay();
+    expect(m.withPoints).toBe(false);
+    expect(m.pageWidthPt!(0)).toBe(595);
+  });
+
+  it('reports the selected box style for the toolbar', () => {
+    m.selectedId = 'a';
+    m.frames = [{ index: 0, rect, widthPt: 612 }];
+    m.selectedStyle = { color: '#2563eb', pt: 14 };
+    renderOverlay();
+    expect(onSelectedStyle).toHaveBeenLastCalledWith({ color: '#2563eb', pt: 14 });
+    cleanup();
+    m.selectedStyle = null;
+    renderOverlay();
+    expect(onSelectedStyle).toHaveBeenLastCalledWith(null);
   });
 });

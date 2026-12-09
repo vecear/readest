@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useReaderStore } from '@/store/readerStore';
 import { useBookProgressValue } from '@/store/readerProgressStore';
 import type { PageFrame } from '@/services/textbox/layout';
+import { pageWidthFromViewport } from '@/services/textbox/style';
 
 interface Measured {
   origin: { left: number; top: number };
@@ -11,11 +12,25 @@ interface Measured {
 
 const EMPTY: Measured = { origin: { left: 0, top: 0 }, frames: [] };
 
-/** Where each fixed-layout page loaded in the view is on screen now. */
-const measurePages = (frameEls: { index: number; el: Element }[]): PageFrame[] =>
-  frameEls.map(({ index, el }) => {
+interface FrameEl {
+  index: number;
+  el: Element;
+  doc: Document;
+}
+
+/**
+ * Where each fixed-layout page loaded in the view is on screen now, and, for
+ * a PDF, its width in points: a PDF page's document carries its unscaled
+ * pdf.js viewport (pt) in its viewport meta.
+ */
+const measurePages = (frameEls: FrameEl[], withPoints: boolean): PageFrame[] =>
+  frameEls.map(({ index, el, doc }) => {
     const r = el.getBoundingClientRect();
-    return { index, rect: { left: r.left, top: r.top, width: r.width, height: r.height } };
+    const rect = { left: r.left, top: r.top, width: r.width, height: r.height };
+    if (!withPoints) return { index, rect };
+    const meta = doc.querySelector('meta[name="viewport"]')?.getAttribute('content');
+    const widthPt = pageWidthFromViewport(meta);
+    return widthPt ? { index, rect, widthPt } : { index, rect };
   });
 
 /**
@@ -23,7 +38,12 @@ const measurePages = (frameEls: { index: number; el: Element }[]): PageFrame[] =
  * current through the same changes the ink layer tracks: a resize, a page
  * turn, scrolling, zoom, and the style writes of a sliding page turn.
  */
-export function usePageFrames(bookKey: string, layerEl: HTMLElement | null): Measured {
+export function usePageFrames(
+  bookKey: string,
+  layerEl: HTMLElement | null,
+  /** Read each page's width in points (PDFs). */
+  withPoints = false,
+): Measured {
   const { getView } = useReaderStore();
   const location = useBookProgressValue(bookKey, (p) => p.location);
   const [measured, setMeasured] = useState<Measured>(EMPTY);
@@ -33,7 +53,7 @@ export function usePageFrames(bookKey: string, layerEl: HTMLElement | null): Mea
     () =>
       (getView(bookKey)?.renderer.getContents() ?? []).flatMap(({ doc, index }) => {
         const el = doc?.defaultView?.frameElement;
-        return el && index !== undefined ? [{ index, el }] : [];
+        return el && doc && index !== undefined ? [{ index, el, doc }] : [];
       }),
     [getView, bookKey],
   );
@@ -41,12 +61,15 @@ export function usePageFrames(bookKey: string, layerEl: HTMLElement | null): Mea
   const measure = useCallback(() => {
     if (!layerEl) return;
     const r = layerEl.getBoundingClientRect();
-    const next = { origin: { left: r.left, top: r.top }, frames: measurePages(frameEls()) };
+    const next = {
+      origin: { left: r.left, top: r.top },
+      frames: measurePages(frameEls(), withPoints),
+    };
     const key = JSON.stringify(next);
     if (key === lastRef.current) return;
     lastRef.current = key;
     setMeasured(next);
-  }, [layerEl, frameEls]);
+  }, [layerEl, frameEls, withPoints]);
 
   useEffect(() => {
     if (!layerEl) return;

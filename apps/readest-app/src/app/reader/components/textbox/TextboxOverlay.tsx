@@ -1,6 +1,8 @@
-import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
 
 import { useReaderStore } from '@/store/readerStore';
+import { useBookData } from '@/store/bookDataStore';
+import { pageWidthPt } from '@/services/textbox/layout';
 import TextboxLayer from './TextboxLayer';
 import { usePageFrames } from './usePageFrames';
 import { useTextboxes, type TextboxStyle } from './useTextboxes';
@@ -18,14 +20,23 @@ interface TextboxOverlayProps {
   active: boolean;
   /** Color and size for new boxes. */
   style: TextboxStyle;
+  /** The selected box's color and size, or null with no box selected. */
+  onSelectedStyleChange?: (style: TextboxStyle | null) => void;
 }
 
 /** The text boxes of a fixed-layout book, shown on their pages at all times. */
 const TextboxOverlay = forwardRef<TextboxOverlayHandle, TextboxOverlayProps>(
-  ({ bookKey, active, style }, ref) => {
+  ({ bookKey, active, style, onSelectedStyleChange }, ref) => {
     const [layerEl, setLayerEl] = useState<HTMLDivElement | null>(null);
-    const { origin, frames } = usePageFrames(bookKey, layerEl);
-    const tb = useTextboxes(bookKey, style);
+    // Sizes are in points of the page: a PDF page knows its width in points;
+    // other fixed layouts (comics, fixed-layout EPUB) are taken as A4.
+    const bookData = useBookData(bookKey);
+    const isPDF = (bookData?.docFormat ?? bookData?.book?.format) === 'PDF';
+    const { origin, frames } = usePageFrames(bookKey, layerEl, isPDF);
+    const framesRef = useRef(frames);
+    framesRef.current = frames;
+    const widthOf = useCallback((page: number) => pageWidthPt(framesRef.current, page), []);
+    const tb = useTextboxes(bookKey, style, widthOf);
     const { getView } = useReaderStore();
 
     useImperativeHandle(ref, () => ({ undo: tb.undo, redo: tb.redo, restyle: tb.restyle }), [
@@ -48,6 +59,18 @@ const TextboxOverlay = forwardRef<TextboxOverlayHandle, TextboxOverlayProps>(
     // A box whose page was turned away is no longer selected: a color or size
     // picked on another page must not restyle it unseen.
     const { selectedId, boxes } = tb;
+
+    // The toolbar shows the selected box's own color and size.
+    const selectedColor = tb.selectedStyle?.color;
+    const selectedPt = tb.selectedStyle?.pt;
+    useEffect(() => {
+      onSelectedStyleChange?.(
+        selectedColor !== undefined && selectedPt !== undefined
+          ? { color: selectedColor, pt: selectedPt }
+          : null,
+      );
+    }, [selectedColor, selectedPt, onSelectedStyleChange]);
+
     useEffect(() => {
       if (!selectedId || frames.length === 0) return;
       const selected = boxes.find((b) => b.id === selectedId);
