@@ -6,7 +6,7 @@ import { useSettingsStore } from '@/store/settingsStore';
 import { useLibraryStore } from '@/store/libraryStore';
 import { debounce } from '@/utils/debounce';
 import { getActiveFileSyncBackends } from '@/services/sync/cloudSyncProvider';
-import { runFileLibrarySyncPass } from '@/services/sync/file/runLibrarySync';
+import { requestFileLibrarySync } from '@/services/sync/file/autoSync';
 
 /**
  * Library-scoped auto-sync for every enabled third-party cloud backend (#5062) —
@@ -21,7 +21,7 @@ import { runFileLibrarySyncPass } from '@/services/sync/file/runLibrarySync';
  *
  * All the execution (engine construction, transport readiness, device ids,
  * strategy, progress, per-backend failure isolation, the held mutex) lives in
- * {@link runFileLibrarySyncPass}. This hook only decides WHEN to run.
+ * `runFileLibrarySyncPass`. This hook only decides WHEN to run.
  *
  * Convergence note: a pull that changes the library re-fires this effect, which
  * is exactly what lets a pass that only carried data forward (backend N learns
@@ -45,7 +45,8 @@ export const useLibraryFileSync = () => {
   // Keep one stable debounced trigger that always calls the latest pass (via
   // ref), so it isn't recreated — and lost — on every settings change.
   const passRef = useRef<() => void>(() => {});
-  passRef.current = () => void runFileLibrarySyncPass(envConfig, _);
+  // A pass that finds another one running is queued, not dropped.
+  passRef.current = () => void requestFileLibrarySync(envConfig, _);
   const debouncedSync = useMemo(() => debounce(() => passRef.current(), SYNC_DEBOUNCE_MS), []);
   // Leaving the screen inside the quiet window (opening a book right after an
   // import) runs the waiting pass now. Cancelling it kept a new book out of

@@ -86,7 +86,21 @@ import { getConnectorHealth } from '@/services/sync/dataFlow/log';
 import DataFlowPage from './integrations/DataFlowPage';
 import { useFlowConnectors, useFlowState } from './integrations/useFlowConnectors';
 import SubPageHeader from './SubPageHeader';
-import { BoxedList, NavigationRow, SectionTitle, SettingLabel, Tips } from './primitives';
+import {
+  DEFAULT_FILE_SYNC_INTERVAL_MIN,
+  DEFAULT_FILE_SYNC_ON_LAUNCH,
+  FILE_SYNC_INTERVAL_OPTIONS_MIN,
+} from '@/services/sync/file/autoSync';
+import {
+  BoxedList,
+  NavigationRow,
+  SectionTitle,
+  SettingLabel,
+  SettingsRow,
+  SettingsSelect,
+  SettingsSwitchRow,
+  Tips,
+} from './primitives';
 
 type SubPage =
   | 'kosync'
@@ -563,6 +577,8 @@ const IntegrationsPanel: React.FC = () => {
   const readestEnabled = isReadestCloudEnabled(settings);
   const cloudGate = resolveCloudSyncGate(settings, userProfilePlan ?? 'free');
   const enabledBackends = cloudGate.backends;
+  const fileSyncOnLaunch = settings.fileSyncOnLaunch ?? DEFAULT_FILE_SYNC_ON_LAUNCH;
+  const fileSyncIntervalMin = settings.fileSyncIntervalMin ?? DEFAULT_FILE_SYNC_INTERVAL_MIN;
 
   /** Book files have a home when Readest Cloud is on or some backend uploads them. */
   const booksBackedUpBy = (kind: FileSyncBackendKind): boolean =>
@@ -882,6 +898,34 @@ const IntegrationsPanel: React.FC = () => {
             )}
           </div>
         </div>
+        {enabledBackends.length > 0 && (
+          <BoxedList className='mt-3'>
+            <SettingsSwitchRow
+              label={_('Sync on Launch')}
+              description={_('Sync as soon as the app opens')}
+              checked={fileSyncOnLaunch}
+              onChange={() => saveSysSettings(envConfig, 'fileSyncOnLaunch', !fileSyncOnLaunch)}
+              data-setting-id='settings.integrations.fileSyncOnLaunch'
+            />
+            <SettingsRow
+              label={_('Auto Sync Interval')}
+              description={_('Also syncs when you return to the app')}
+              data-setting-id='settings.integrations.fileSyncInterval'
+            >
+              <SettingsSelect
+                value={String(fileSyncIntervalMin)}
+                onChange={(e) =>
+                  saveSysSettings(envConfig, 'fileSyncIntervalMin', Number(e.target.value))
+                }
+                ariaLabel={_('Auto Sync Interval')}
+                options={FILE_SYNC_INTERVAL_OPTIONS_MIN.map((min) => ({
+                  value: String(min),
+                  label: min === 0 ? _('Off') : _('{{value}} minutes', { value: min }),
+                }))}
+              />
+            </SettingsRow>
+          </BoxedList>
+        )}
         {providers.length === 0 && (
           <div className='mt-5'>
             <Tips>

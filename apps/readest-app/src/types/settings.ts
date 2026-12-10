@@ -594,6 +594,10 @@ export interface SystemSettings {
   openLastBooks: boolean;
   lastOpenBooks: string[];
   autoImportBooksOnOpen: boolean;
+  /** Run a full file-sync pass as soon as the library loads at launch. */
+  fileSyncOnLaunch: boolean;
+  /** Minutes between automatic file-sync passes; 0 turns the timer off. */
+  fileSyncIntervalMin: number;
   savedBookCoverForLockScreen: string;
   savedBookCoverForLockScreenPath: string;
   telemetryEnabled: boolean;

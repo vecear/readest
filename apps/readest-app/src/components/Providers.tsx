@@ -39,6 +39,7 @@ import { CommandPaletteProvider, CommandPalette } from '@/components/command-pal
 import AtmosphereOverlay from '@/components/AtmosphereOverlay';
 import AppLockScreen from '@/components/AppLockScreen';
 import CarMediaLibraryBridge from '@/components/CarMediaLibraryBridge';
+import AutoFileSync from '@/components/AutoFileSync';
 import AppLockDialog from '@/components/settings/AppLockDialog';
 import PassphrasePrompt from '@/components/PassphrasePrompt';
 import TelemetryConsentDialog from '@/components/TelemetryConsentDialog';
@@ -261,6 +262,8 @@ const Providers = ({ children }: { children: React.ReactNode }) => {
     <CSPostHogProvider>
       <CarMediaLibraryBridge />
       <AuthProvider>
+        {/* Inside AuthProvider: the backend gate reads the account plan. */}
+        <AutoFileSync />
         <IconContext.Provider value={{ size: `${iconSize}px` }}>
           <SyncProvider>
             <DropdownProvider>

@@ -149,6 +149,24 @@ describe('useLibraryFileSync trigger (issue #5062 Task 8)', () => {
     expect(runFileLibrarySyncPass).toHaveBeenCalledTimes(2);
   });
 
+  it('runs a pass that found the lock busy once the lock is released', async () => {
+    routing.backends = ['webdav'];
+    const { useFileSyncStore } = await import('@/store/fileSyncStore');
+    useFileSyncStore.getState().beginSync('gdrive', 'Syncing…');
+
+    renderHook(() => useLibraryFileSync());
+    await act(async () => {
+      vi.advanceTimersByTime(5_000);
+    });
+    expect(runFileLibrarySyncPass).not.toHaveBeenCalled();
+
+    await act(async () => {
+      useFileSyncStore.getState().endSync('gdrive');
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(runFileLibrarySyncPass).toHaveBeenCalledTimes(1);
+  });
+
   it('does not fire when no backend is active', async () => {
     routing.backends = [];
 

@@ -3109,5 +3109,9 @@
   "Background Color: {{name}}": "底色：{{name}}",
   "Custom Background Color": "自訂底色",
   "Text Style": "文字樣式",
-  "App settings and vocabulary sync through your file sync service. Reading statistics and imported dictionaries stay on this device.": "應用程式設定與生字簿會透過你的檔案同步服務同步；閱讀統計與匯入的字典只保留在這台裝置上。"
+  "App settings and vocabulary sync through your file sync service. Reading statistics and imported dictionaries stay on this device.": "應用程式設定與生字簿會透過你的檔案同步服務同步；閱讀統計與匯入的字典只保留在這台裝置上。",
+  "Sync on Launch": "開啟時同步",
+  "Sync as soon as the app opens": "App 一開啟就同步",
+  "Auto Sync Interval": "自動同步間隔",
+  "Also syncs when you return to the app": "回到 App 時也會同步"
 }
