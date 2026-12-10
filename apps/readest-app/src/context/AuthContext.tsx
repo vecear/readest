@@ -15,6 +15,23 @@ import { supabase } from '@/utils/supabase';
 import { claimGiftCards } from '@/libs/payment/gift/client';
 import { fetchSyncDevices, hasDeviceLimit } from '@/libs/syncDevices';
 import posthog from 'posthog-js';
+import { FORK_DISABLE_READEST_ACCOUNT } from '@/utils/fork';
+
+/**
+ * Forget, on this device only, the Readest session a build with the account
+ * turned on stored: the app's own copy and the Supabase SDK's persisted
+ * session. Nothing is sent to the server, so the account is not signed out
+ * there and none of its data is touched.
+ */
+export const clearStoredReadestSession = () => {
+  for (const key of ['token', 'refresh_token', 'user']) localStorage.removeItem(key);
+  const sdkKeys: string[] = [];
+  for (let i = 0; i < localStorage.length; i++) {
+    const key = localStorage.key(i);
+    if (key && /^sb-.+-auth-token(-code-verifier)?$/.test(key)) sdkKeys.push(key);
+  }
+  for (const key of sdkKeys) localStorage.removeItem(key);
+};
 
 interface AuthContextType {
   token: string | null;
@@ -28,12 +45,14 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [token, setToken] = useState<string | null>(() => {
+    if (FORK_DISABLE_READEST_ACCOUNT) return null;
     if (typeof window !== 'undefined') {
       return localStorage.getItem('token');
     }
     return null;
   });
   const [user, setUser] = useState<User | null>(() => {
+    if (FORK_DISABLE_READEST_ACCOUNT) return null;
     if (typeof window !== 'undefined') {
       const userJson = localStorage.getItem('user');
       return userJson ? JSON.parse(userJson) : null;
@@ -44,6 +63,11 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const signingOut = useRef(false);
 
   useEffect(() => {
+    // Signed out for good: no session is restored, refreshed or listened for.
+    if (FORK_DISABLE_READEST_ACCOUNT) {
+      clearStoredReadestSession();
+      return;
+    }
     type Session = { access_token: string; refresh_token: string; user: User };
     // The SDK's latest report, so a device check that answers late can't
     // publish a session that has changed or ended since.
@@ -140,6 +164,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   // context value — without this, login/logout/refresh would be recreated on
   // every render and the memo would always invalidate.
   const refresh = useCallback(async () => {
+    if (FORK_DISABLE_READEST_ACCOUNT) return false;
     try {
       const { data, error } = await supabase.auth.refreshSession();
       return !error && !!data.session;
@@ -150,6 +175,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   const login = useCallback(
     (newToken: string, newUser: User) => {
+      if (FORK_DISABLE_READEST_ACCOUNT) return;
       console.log('Logging in');
       setToken(newToken);
       setUser(newUser);
@@ -166,6 +192,12 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   const logout = useCallback(async () => {
     console.log('Logging out');
+    if (FORK_DISABLE_READEST_ACCOUNT) {
+      clearStoredReadestSession();
+      setToken(null);
+      setUser(null);
+      return;
+    }
     // Signed out in the app at once: the requests below can take a while (the
     // refresh retries for up to 30 s offline), and pages opened meanwhile still
     // saw the user signed in, so the library kept them signed in (#7726).

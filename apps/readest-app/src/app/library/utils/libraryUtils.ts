@@ -25,6 +25,7 @@ import { stubTranslation as _ } from '@/utils/misc';
 import { SIZE_PER_LOC, SIZE_PER_TIME_UNIT } from '@/services/constants';
 import { isFeedBook } from '@/services/rss/feedBookUrl';
 import { isAbsOfflineCapable, isAudiobook } from '@/utils/audiobook';
+import { FORK_DISABLE_READEST_ACCOUNT } from '@/utils/fork';
 
 // Only these pick which view is shown; sort, view and search update it in place.
 const NAVIGATION_PARAMS = ['group', 'shelf', 'groupBy'];
@@ -1410,7 +1411,8 @@ export const getBookContextMenuItemIds = (
     if (!book.uploadedAt && book.downloadedAt) ids.push('upload');
     // Share is offered for any local-or-uploaded book; the dialog uploads first
     // if the book hasn't been pushed yet.
-    if (book.downloadedAt || book.uploadedAt) ids.push('share');
+    // Sharing goes through the official servers, which need a Readest account.
+    if (!FORK_DISABLE_READEST_ACCOUNT && (book.downloadedAt || book.uploadedAt)) ids.push('share');
     // LocalSend needs the file on this device; cloud-only books are excluded.
     if (opts?.localSend && (book.downloadedAt || book.filePath)) ids.push('sendNearby');
   }

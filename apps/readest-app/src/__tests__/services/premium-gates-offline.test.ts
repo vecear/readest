@@ -16,6 +16,7 @@ const mocks = vi.hoisted(() => ({ lookupInContext: vi.fn() }));
 // with FORK_UNLOCK_LOCAL_FEATURES, covered at the end of this file.
 const fork = vi.hoisted(() => ({ unlockLocal: false }));
 vi.mock('@/utils/fork', () => ({
+  FORK_DISABLE_READEST_ACCOUNT: false,
   FORK_DISABLE_OFFICIAL_UPDATES: true,
   FORK_HIDE_PURCHASES: true,
   get FORK_UNLOCK_LOCAL_FEATURES() {

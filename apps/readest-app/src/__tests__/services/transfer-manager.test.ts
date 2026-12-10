@@ -1,5 +1,12 @@
 // @vitest-environment happy-dom
 import { describe, test, expect, beforeEach, afterEach, vi, type Mock } from 'vitest';
+
+// These cases cover the official behavior: the personal fork turns the
+// Readest account off (FORK_DISABLE_READEST_ACCOUNT), so switch it back on here.
+vi.mock('@/utils/fork', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/utils/fork')>()),
+  FORK_DISABLE_READEST_ACCOUNT: false,
+}));
 import { useTransferStore, TransferItem } from '@/store/transferStore';
 import { useSettingsStore } from '@/store/settingsStore';
 import type { SystemSettings } from '@/types/settings';

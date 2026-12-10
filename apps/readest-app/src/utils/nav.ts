@@ -6,6 +6,7 @@ import { BOOK_IDS_SEPARATOR } from '@/services/constants';
 import { AppService } from '@/types/system';
 import { windowNeedsClientOutline } from '@/utils/window';
 import { transitionAway } from '@/utils/viewTransition';
+import { FORK_DISABLE_READEST_ACCOUNT } from '@/utils/fork';
 
 // Labels handed out whose windows are not created yet, so two overlapping
 // launches that read the same window list do not pick the same label.
@@ -129,6 +130,8 @@ export const navigateToReader = (
 };
 
 export const navigateToLogin = (router: ReturnType<typeof useRouter>) => {
+  // No Readest account in this build: there is no sign-in page to go to.
+  if (FORK_DISABLE_READEST_ACCOUNT) return;
   const pathname = window.location.pathname;
   const search = window.location.search;
   const currentPath = pathname !== '/auth' ? pathname + search : '/';
@@ -144,6 +147,7 @@ export const navigateToHardcoverConnect = (router: ReturnType<typeof useRouter>)
 // being read when Plans was opened from the reader settings (#6607). The
 // direction picks the slide of the route view transition (useAppRouter).
 export const navigateToProfile = (router: ReturnType<typeof useRouter>, section?: string) => {
+  if (FORK_DISABLE_READEST_ACCOUNT) return;
   const { pathname, search } = window.location;
   document.documentElement.setAttribute('data-nav-direction', 'forward');
   const params = new URLSearchParams();

@@ -3096,5 +3096,18 @@
   "Decrease Text Box Font Size (When Selected)": "縮小文字框字級（選取文字框時）",
   "Edit Text Box (When Selected)": "編輯文字框（選取文字框時）",
   "{{label}} ({{shortcut}})": "{{label}}（{{shortcut}}）",
-  "Text Background": "底色"
+  "Text Background": "底色",
+  "White": "白色",
+  "Light Yellow": "淺黃色",
+  "Light Green": "淺綠色",
+  "Light Blue": "淺藍色",
+  "Light Pink": "淺粉紅色",
+  "Light Orange": "淺橘色",
+  "Light Purple": "淺紫色",
+  "Light Gray": "淺灰色",
+  "Page Color": "頁面顏色",
+  "Background Color: {{name}}": "底色：{{name}}",
+  "Custom Background Color": "自訂底色",
+  "Text Style": "文字樣式",
+  "App settings and vocabulary sync through your file sync service. Reading statistics and imported dictionaries stay on this device.": "應用程式設定與生字簿會透過你的檔案同步服務同步；閱讀統計與匯入的字典只保留在這台裝置上。"
 }

@@ -53,6 +53,18 @@ const HandwritingOverlay: React.FC<HandwritingOverlayProps> = ({ bookKey, gridIn
   const shownTextStyle = selectedTextStyle ?? textStyle.style;
   const textboxRef = useRef<TextboxOverlayHandle | null>(null);
   const textActive = enabled && textMode && textAvailable;
+  // A style picked for a box is kept for the next new box too.
+  const { setColor, setPt, setBg, setBgColor, setBgOpacity } = textStyle;
+  const rememberTextStyle = useCallback(
+    ({ color, pt, bg, bgColor, bgOpacity }: Partial<TextboxStyle>) => {
+      if (color !== undefined) setColor(color);
+      if (pt !== undefined) setPt(pt);
+      if (bg !== undefined) setBg(bg);
+      if (bgColor !== undefined) setBgColor(bgColor);
+      if (bgOpacity !== undefined) setBgOpacity(bgOpacity);
+    },
+    [setColor, setPt, setBg, setBgColor, setBgOpacity],
+  );
 
   /** Finishes the drawing as one annotation; true when it had ink. */
   const saveDrawing = () => {
@@ -166,6 +178,8 @@ const HandwritingOverlay: React.FC<HandwritingOverlayProps> = ({ bookKey, gridIn
           style={textStyle.style}
           onSelectedStyleChange={setSelectedTextStyle}
           selectable={desktop}
+          stylePanel={desktop}
+          onStylePicked={rememberTextStyle}
         />
       )}
       {hw.enabled && (
@@ -203,6 +217,16 @@ const HandwritingOverlay: React.FC<HandwritingOverlayProps> = ({ bookKey, gridIn
           onSelectTextBg={(bg) => {
             textStyle.setBg(bg);
             textboxRef.current?.restyle({ bg });
+          }}
+          textBgColor={shownTextStyle.bgColor}
+          textBgOpacity={shownTextStyle.bgOpacity}
+          onSelectTextBgColor={(bgColor) => {
+            textStyle.setBgColor(bgColor);
+            textboxRef.current?.restyle({ bgColor });
+          }}
+          onSelectTextBgOpacity={(bgOpacity) => {
+            textStyle.setBgOpacity(bgOpacity);
+            textboxRef.current?.restyle({ bgOpacity });
           }}
           openOptions={optionsRequested && textActive}
           onOptionsOpened={onOptionsOpened}

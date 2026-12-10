@@ -28,6 +28,9 @@ import {
 import { createAppLocalStore } from '@/services/sync/file/appLocalStore';
 import { FileSyncEngine, type SyncLibraryResult } from '@/services/sync/file/engine';
 import { downloadFont, syncFonts } from '@/services/sync/file/fonts';
+import { syncSettingsFile } from '@/services/sync/file/settings';
+import { syncVocabularyFile } from '@/services/sync/file/vocabulary';
+import { FORK_DISABLE_READEST_ACCOUNT } from '@/utils/fork';
 
 /**
  * Whether a backend's transport can work at all right now. Web Google Drive
@@ -149,6 +152,24 @@ const syncOneBackend = async (
       if (provider) await syncFonts(envConfig, provider, strategy);
     } catch (e) {
       console.warn('[cloudSync] font sync failed', kind, e);
+    }
+  }
+  // With the Readest account off, app settings and vocabulary have no other
+  // way between devices: they ride the library pass too. Neither failure is a
+  // library one.
+  if (FORK_DISABLE_READEST_ACCOUNT) {
+    try {
+      const provider = await createFileSyncProvider(kind, useSettingsStore.getState().settings);
+      if (provider) {
+        await syncSettingsFile(envConfig, provider, strategy).catch((e) =>
+          console.warn('[cloudSync] settings sync failed', kind, e),
+        );
+        await syncVocabularyFile(envConfig, provider, strategy).catch((e) =>
+          console.warn('[cloudSync] vocabulary sync failed', kind, e),
+        );
+      }
+    } catch (e) {
+      console.warn('[cloudSync] settings sync failed', kind, e);
     }
   }
   if (!result.failures && !result.indexPushFailed) {

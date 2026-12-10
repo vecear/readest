@@ -25,6 +25,13 @@ const { syncFonts, downloadFont } = vi.hoisted(() => ({
   downloadFont: vi.fn(async () => true),
 }));
 vi.mock('@/services/sync/file/fonts', () => ({ syncFonts, downloadFont }));
+// Fork: with the Readest account off, settings and vocabulary ride the pass.
+const { syncSettingsFile, syncVocabularyFile } = vi.hoisted(() => ({
+  syncSettingsFile: vi.fn(async () => 'unchanged'),
+  syncVocabularyFile: vi.fn(async () => 'unchanged'),
+}));
+vi.mock('@/services/sync/file/settings', () => ({ syncSettingsFile }));
+vi.mock('@/services/sync/file/vocabulary', () => ({ syncVocabularyFile }));
 
 vi.mock('@/services/sync/file/providerRegistry', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/services/sync/file/providerRegistry')>();
@@ -151,6 +158,24 @@ describe('runFileLibrarySyncPass', () => {
     const result = await runFileLibrarySyncPass(envConfig, translationFn);
     expect(syncLibrary).toHaveBeenCalledTimes(2);
     expect(result?.booksSynced).toBe(2);
+  });
+
+  test('carries app settings and vocabulary on every backend (fork, account off)', async () => {
+    syncSettingsFile.mockClear();
+    syncVocabularyFile.mockClear();
+    await runFileLibrarySyncPass(envConfig, translationFn);
+    expect(syncSettingsFile).toHaveBeenCalledTimes(2);
+    expect(syncVocabularyFile).toHaveBeenCalledTimes(2);
+    expect(syncSettingsFile).toHaveBeenCalledWith(envConfig, expect.anything(), 'silent');
+  });
+
+  test('a settings or vocabulary failure is not a library failure (fork)', async () => {
+    syncSettingsFile.mockRejectedValueOnce(new Error('settings down'));
+    syncVocabularyFile.mockRejectedValueOnce(new Error('vocabulary down'));
+    const result = await runFileLibrarySyncPass(envConfig, translationFn);
+    expect(result?.booksSynced).toBe(2);
+    expect(useSettingsStore.getState().settings.webdav?.lastSyncedAt).toBeTruthy();
+    expect(useFileSyncStore.getState().lastErrorByKind.webdav).toBeFalsy();
   });
 
   test('aggregates failures across backends instead of keeping only the last (#5900)', async () => {

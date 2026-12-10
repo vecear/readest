@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import type { PageFrame } from '@/services/textbox/layout';
 import type { TextboxNote } from '@/services/textbox/notes';
 import { frameNearest, newBoxSpot, pxToPage } from '@/services/textbox/placement';
+import { inTextboxPanel } from './panelTarget';
 
 /** What the keyboard can do to the text boxes; each returns whether it acted. */
 export interface TextboxKeyActions {
@@ -90,7 +91,7 @@ export function useTextboxKeys(deps: TextboxKeyDeps): TextboxKeyActions {
     if (!selectable || !selectedId) return;
     const onPress = (event: Event) => {
       const target = event.target as Element | null;
-      if (target?.closest?.('[data-textbox-id]')) return;
+      if (target?.closest?.('[data-textbox-id]') || inTextboxPanel(target)) return;
       ref.current.deselect();
     };
     // Presses on the page itself happen in its iframe and arrive as messages.

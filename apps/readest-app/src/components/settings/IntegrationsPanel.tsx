@@ -48,7 +48,7 @@ import { getMicrosoftClientId } from '@/services/sync/providers/onedrive/buildOn
 import { isICloudSupportedPlatform } from '@/services/sync/providers/icloud/buildICloudProvider';
 import { getICloudContainerStatus } from '@/utils/bridge';
 import { navigateToLogin, navigateToProfile } from '@/utils/nav';
-import { FORK_HIDE_PURCHASES } from '@/utils/fork';
+import { FORK_DISABLE_READEST_ACCOUNT, FORK_HIDE_PURCHASES } from '@/utils/fork';
 import { eventDispatcher } from '@/utils/event';
 import ABSForm from './integrations/ABSForm';
 import BookOrbitForm from './integrations/BookOrbitForm';
@@ -182,6 +182,15 @@ const IntegrationsPanel: React.FC = () => {
       : undefined;
 
   const [subPage, setSubPage] = useState<SubPage>(null);
+  // Where the data outside the library syncs: the Readest account, or, with
+  // the account turned off, the file sync backends for app settings only.
+  const accountDataTip = FORK_DISABLE_READEST_ACCOUNT
+    ? _(
+        'App settings and vocabulary sync through your file sync service. Reading statistics and imported dictionaries stay on this device.',
+      )
+    : _(
+        'App settings, reading statistics, and dictionaries still sync through your Readest account while signed in.',
+      );
   // Signed out goes straight to sign-in: /user would show "Loading profile..."
   // before bouncing to /auth (#7755).
   const openPremiumProvider = (page: SubPage) => {
@@ -251,7 +260,7 @@ const IntegrationsPanel: React.FC = () => {
       requestedSubPage === 'notion' ||
       requestedSubPage === 'opds' ||
       requestedSubPage === 'audiobookshelf' ||
-      requestedSubPage === 'send' ||
+      (requestedSubPage === 'send' && !FORK_DISABLE_READEST_ACCOUNT) ||
       requestedSubPage === 'localsend'
     ) {
       setSubPage(requestedSubPage);
@@ -310,11 +319,7 @@ const IntegrationsPanel: React.FC = () => {
                   provider: _('WebDAV'),
                 })}
               </li>
-              <li>
-                {_(
-                  'App settings, reading statistics, and dictionaries still sync through your Readest account while signed in.',
-                )}
-              </li>
+              <li>{accountDataTip}</li>
             </Tips>
           </div>
         )}
@@ -340,11 +345,7 @@ const IntegrationsPanel: React.FC = () => {
                   provider: _('Google Drive'),
                 })}
               </li>
-              <li>
-                {_(
-                  'App settings, reading statistics, and dictionaries still sync through your Readest account while signed in.',
-                )}
-              </li>
+              <li>{accountDataTip}</li>
             </Tips>
           </div>
         )}
@@ -371,13 +372,7 @@ const IntegrationsPanel: React.FC = () => {
                 })}
               </li>
             }
-            {
-              <li>
-                {_(
-                  'App settings, reading statistics, and dictionaries still sync through your Readest account while signed in.',
-                )}
-              </li>
-            }
+            {<li>{accountDataTip}</li>}
             {
               <li>
                 {_(
@@ -414,11 +409,7 @@ const IntegrationsPanel: React.FC = () => {
                   provider: _('OneDrive'),
                 })}
               </li>
-              <li>
-                {_(
-                  'App settings, reading statistics, and dictionaries still sync through your Readest account while signed in.',
-                )}
-              </li>
+              <li>{accountDataTip}</li>
             </Tips>
           </div>
         )}
@@ -444,11 +435,7 @@ const IntegrationsPanel: React.FC = () => {
                   provider: _('iCloud'),
                 })}
               </li>
-              <li>
-                {_(
-                  'App settings, reading statistics, and dictionaries still sync through your Readest account while signed in.',
-                )}
-              </li>
+              <li>{accountDataTip}</li>
             </Tips>
           </div>
         )}
@@ -776,27 +763,31 @@ const IntegrationsPanel: React.FC = () => {
 
       <div className='w-full' data-setting-id='settings.integrations.cloudSync'>
         <SectionTitle className='mb-2'>{_('Cloud Sync')}</SectionTitle>
-        <p className='text-base-content/70 mb-2 px-1 text-xs leading-relaxed'>
-          {_(
-            'Text boxes sync only through file sync services such as Google Drive, not through Readest Cloud.',
-          )}
-        </p>
+        {!FORK_DISABLE_READEST_ACCOUNT && (
+          <p className='text-base-content/70 mb-2 px-1 text-xs leading-relaxed'>
+            {_(
+              'Text boxes sync only through file sync services such as Google Drive, not through Readest Cloud.',
+            )}
+          </p>
+        )}
         <div className='card eink-bordered border-base-200 bg-base-100 overflow-hidden border'>
           <div
             className='divide-base-200 divide-y'
             role='group'
             aria-label={_('Cloud sync providers')}
           >
-            <CloudProviderRow
-              icon={RiCloudFill}
-              title={_('Readest Cloud')}
-              status={readestStatus}
-              checked={!!user && readestEnabled}
-              canToggle={!!user}
-              onToggle={(next) => toggleCloudProvider('readest', next)}
-              onOpen={() => (user ? setSubPage('readest-cloud') : navigateToLogin(router))}
-              toggleLabel={_('Sync with Readest Cloud')}
-            />
+            {!FORK_DISABLE_READEST_ACCOUNT && (
+              <CloudProviderRow
+                icon={RiCloudFill}
+                title={_('Readest Cloud')}
+                status={readestStatus}
+                checked={!!user && readestEnabled}
+                canToggle={!!user}
+                onToggle={(next) => toggleCloudProvider('readest', next)}
+                onOpen={() => (user ? setSubPage('readest-cloud') : navigateToLogin(router))}
+                toggleLabel={_('Sync with Readest Cloud')}
+              />
+            )}
             {/* Third-party providers are premium: every row carries the tier
                 badge; on a free plan the checkbox is disabled and opening a
                 row routes to the upgrade page instead of the config sub-page. */}
@@ -899,11 +890,7 @@ const IntegrationsPanel: React.FC = () => {
                   'Library sync is off. Your books, progress, and annotations stay on this device.',
                 )}
               </li>
-              <li>
-                {_(
-                  'App settings, reading statistics, and dictionaries still sync through your Readest account while signed in.',
-                )}
-              </li>
+              <li>{accountDataTip}</li>
             </Tips>
           </div>
         )}
@@ -925,12 +912,14 @@ const IntegrationsPanel: React.FC = () => {
               status={absStatus}
               onClick={() => setSubPage('audiobookshelf')}
             />
-            <IntegrationRow
-              icon={RiSendPlaneLine}
-              title={_('Send to Readest')}
-              status={_('Email books to your library')}
-              onClick={() => setSubPage('send')}
-            />
+            {!FORK_DISABLE_READEST_ACCOUNT && (
+              <IntegrationRow
+                icon={RiSendPlaneLine}
+                title={_('Send to Readest')}
+                status={_('Email books to your library')}
+                onClick={() => setSubPage('send')}
+              />
+            )}
           </div>
         </div>
       </div>

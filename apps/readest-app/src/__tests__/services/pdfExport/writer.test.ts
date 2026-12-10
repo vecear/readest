@@ -160,6 +160,42 @@ describe('writeAnnotatedPdf', () => {
     expect((gs.lookup(PDFName.of('ca')) as PDFNumber).asNumber()).toBe(0.9);
   });
 
+  it('fills a box with its own backing color and opacity, /C in the same color', async () => {
+    const backed = textbox('tinted', {
+      box: {
+        page: 0,
+        x: 0.1,
+        y: 0.2,
+        w: 0.3,
+        fontSize: 0.02,
+        h: 0.2,
+        bg: true,
+        bgColor: '#fef9c3',
+        bgOpacity: 0.5,
+      },
+    });
+    const { bytes } = await writeAnnotatedPdf(await samplePdf(), [backed], {
+      rasterize: fakeRasterize,
+    });
+    const free = (await annotsOf(bytes))[0]!.find((a) => a.subtype === 'FreeText')!;
+    const c = free.dict
+      .lookup(PDFName.of('C'), PDFArray)
+      .asArray()
+      .map((n) => (n as PDFNumber).asNumber());
+    expect(c[0]).toBeCloseTo(254 / 255);
+    expect(c[1]).toBeCloseTo(249 / 255);
+    expect(c[2]).toBeCloseTo(195 / 255);
+    const form = free.dict.lookup(PDFName.of('AP'), PDFDict).lookup(PDFName.of('N'), PDFStream);
+    const content = new TextDecoder().decode(decodePDFRawStream(form as PDFRawStream).decode());
+    const r = (n: number) => String(Math.round(n * 1000) / 1000);
+    expect(content.startsWith(`q /GS0 gs 0.996 0.976 0.765 rg 0 0 ${r(0.3 * 595)} `)).toBe(true);
+    const gs = form.dict
+      .lookup(PDFName.of('Resources'), PDFDict)
+      .lookup(PDFName.of('ExtGState'), PDFDict)
+      .lookup(PDFName.of('GS0'), PDFDict);
+    expect((gs.lookup(PDFName.of('ca')) as PDFNumber).asNumber()).toBe(0.5);
+  });
+
   it('writes a box without bg with no /C and no fill', async () => {
     const { bytes } = await writeAnnotatedPdf(await samplePdf(), notes, {
       rasterize: fakeRasterize,

@@ -89,6 +89,22 @@ describe('useTextboxes', () => {
     return { ...hook, id: notes()[0]!.id, first: notes()[0]! };
   };
 
+  it('offers undo on the deleted toast, which brings the box back', () => {
+    const dispatch = vi.spyOn(eventDispatcher, 'dispatch').mockResolvedValue(undefined);
+    try {
+      const { result, id } = saved();
+      act(() => result.current.remove(id));
+      const detail = dispatch.mock.calls.find(([name]) => name === 'toast')![1] as {
+        action?: { label: string; onClick: () => void };
+      };
+      expect(detail.action?.label).toBe('Undo');
+      act(() => detail.action!.onClick());
+      expect(notes()[0]!.deletedAt).toBeFalsy();
+    } finally {
+      dispatch.mockRestore();
+    }
+  });
+
   it('stamps an edit of the text', () => {
     const { result, id, first } = saved();
     act(() => result.current.startEdit(id));
@@ -244,5 +260,54 @@ describe('useTextboxes', () => {
     expect(notes()[0]!.box).not.toHaveProperty('bg');
     act(() => result.current.redo());
     expect(notes()[0]!.box!.bg).toBe(true);
+  });
+
+  it('gives a new box with a backing the style backing color and opacity', () => {
+    const { result } = renderHook(() =>
+      useTextboxes(
+        'book-1',
+        { ...style, bg: true, bgColor: '#fef9c3', bgOpacity: 0.5 },
+        pageWidthPt,
+      ),
+    );
+    act(() => result.current.create(1, 0.2, 0.2));
+    act(() => result.current.setEditText('tinted'));
+    act(() => result.current.commit());
+    expect(notes()[0]!.box).toMatchObject({ bg: true, bgColor: '#fef9c3', bgOpacity: 0.5 });
+  });
+
+  it('stores no backing color or opacity on a new box without a backing', () => {
+    const { result } = renderHook(() =>
+      useTextboxes('book-1', { ...style, bgColor: '#fef9c3', bgOpacity: 0.5 }, pageWidthPt),
+    );
+    act(() => result.current.create(1, 0.2, 0.2));
+    act(() => result.current.setEditText('plain'));
+    act(() => result.current.commit());
+    expect(notes()[0]!.box).not.toHaveProperty('bgColor');
+    expect(notes()[0]!.box).not.toHaveProperty('bgOpacity');
+  });
+
+  it('restyles the selected box backing color and opacity, one undo step each', () => {
+    const { result, rerender, id } = saved();
+    act(() => result.current.select(id));
+    act(() => result.current.restyle({ bg: true }));
+    act(() => result.current.restyle({ bgColor: '#dcfce7' }));
+    act(() => result.current.restyle({ bgOpacity: 0.4 }));
+    expect(notes()[0]!.box).toMatchObject({ bg: true, bgColor: '#dcfce7', bgOpacity: 0.4 });
+    rerender();
+    expect(result.current.selectedStyle).toEqual({
+      color: '#c2410c',
+      pt: 11,
+      bg: true,
+      bgColor: '#dcfce7',
+      bgOpacity: 0.4,
+    });
+    // Back to the page's color.
+    act(() => result.current.restyle({ bgColor: '' }));
+    expect(notes()[0]!.box).not.toHaveProperty('bgColor');
+    act(() => result.current.undo());
+    expect(notes()[0]!.box!.bgColor).toBe('#dcfce7');
+    act(() => result.current.undo());
+    expect(notes()[0]!.box).not.toHaveProperty('bgOpacity');
   });
 });

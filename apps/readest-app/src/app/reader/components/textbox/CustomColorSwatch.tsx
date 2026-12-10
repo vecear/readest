@@ -14,6 +14,8 @@ interface CustomColorSwatchProps {
   checkSize: number;
   /** A color from the system picker. */
   onPick: (color: string) => void;
+  /** Its name (translated); default "Custom Color". */
+  label?: string;
 }
 
 /** A rainbow swatch that opens the system color picker; it shows a custom color once chosen. */
@@ -23,8 +25,10 @@ const CustomColorSwatch: React.FC<CustomColorSwatchProps> = ({
   size,
   checkSize,
   onPick,
+  label,
 }) => {
   const _ = useTranslation();
+  const name = label ?? _('Custom Color');
   // The picker's native `change` fires once a color is chosen; React's
   // onChange fires on every move through the picker, a restyle (and an undo
   // step) each.
@@ -46,14 +50,14 @@ const CustomColorSwatch: React.FC<CustomColorSwatchProps> = ({
   return (
     <label
       data-selected={selected}
-      title={_('Custom Color')}
+      title={name}
       style={{ width: size, height: size, background: selected ? color : RAINBOW }}
       className='ring-base-content/30 relative flex shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-full ring-1'
     >
       <input
         ref={attach}
         type='color'
-        aria-label={_('Custom Color')}
+        aria-label={name}
         defaultValue={value}
         className='absolute inset-0 h-full w-full cursor-pointer opacity-0'
       />

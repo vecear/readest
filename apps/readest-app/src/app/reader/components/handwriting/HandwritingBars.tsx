@@ -71,6 +71,11 @@ interface HandwritingDockProps {
   /** Text boxes are drawn on a backing in the page's color. */
   textBg?: boolean;
   onSelectTextBg?: (bg: boolean) => void;
+  /** The backing's color (empty: the page's) and opacity (0..1). */
+  textBgColor?: string;
+  textBgOpacity?: number;
+  onSelectTextBgColor?: (color: string) => void;
+  onSelectTextBgOpacity?: (opacity: number) => void;
   /** Asks for the options popover open (text mode entered from the header). */
   openOptions?: boolean;
   /** The request above was met. */
@@ -104,6 +109,10 @@ export const HandwritingDock: React.FC<HandwritingDockProps> = ({
   onSelectTextPt,
   textBg = false,
   onSelectTextBg,
+  textBgColor,
+  textBgOpacity,
+  onSelectTextBgColor,
+  onSelectTextBgOpacity,
   openOptions = false,
   onOptionsOpened,
 }) => {
@@ -229,6 +238,10 @@ export const HandwritingDock: React.FC<HandwritingDockProps> = ({
               onSelectPt={(pt) => onSelectTextPt?.(pt)}
               bg={textBg}
               onSelectBg={(bg) => onSelectTextBg?.(bg)}
+              bgColor={textBgColor}
+              onSelectBgColor={(color) => onSelectTextBgColor?.(color)}
+              bgOpacity={textBgOpacity}
+              onSelectBgOpacity={(opacity) => onSelectTextBgOpacity?.(opacity)}
             />
           ) : (
             <HandwritingOptions

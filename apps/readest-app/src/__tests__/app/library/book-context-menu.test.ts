@@ -1,5 +1,12 @@
 // @vitest-environment node
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+
+// These cases cover the official behavior: the personal fork turns the
+// Readest account off (FORK_DISABLE_READEST_ACCOUNT), so switch it back on here.
+vi.mock('@/utils/fork', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/utils/fork')>()),
+  FORK_DISABLE_READEST_ACCOUNT: false,
+}));
 
 import { getBookContextMenuItemIds } from '@/app/library/utils/libraryUtils';
 import { buildFeedBookUrl } from '@/services/rss/feedBookUrl';

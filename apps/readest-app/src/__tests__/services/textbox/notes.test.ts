@@ -215,3 +215,63 @@ describe('text box background (box.bg)', () => {
     }
   });
 });
+
+describe('text box background color and opacity (box.bgColor, box.bgOpacity)', () => {
+  it('stores neither on a box made without them, so old data is unchanged', () => {
+    const box = make({ bg: true }).box;
+    expect(box).not.toHaveProperty('bgColor');
+    expect(box).not.toHaveProperty('bgOpacity');
+  });
+
+  it('stores a color (lower case) and an opacity a box is made with', () => {
+    const box = make({ bg: true, bgColor: '#FEF9C3', bgOpacity: 0.5 }).box;
+    expect(box.bgColor).toBe('#fef9c3');
+    expect(box.bgOpacity).toBe(0.5);
+  });
+
+  it('sets, keeps and clears them through updates', () => {
+    const on = updateTextboxNote(make({ bg: true }), { bgColor: '#dcfce7', bgOpacity: 0.4 }, 2000);
+    expect(on.box).toMatchObject({ bg: true, bgColor: '#dcfce7', bgOpacity: 0.4 });
+    const moved = updateTextboxNote(on, { x: 0.1, y: 0.2, text: 'x', color: '#000000' }, 3000);
+    expect(moved.box).toMatchObject({ bgColor: '#dcfce7', bgOpacity: 0.4 });
+    // An empty color goes back to the page's color.
+    const page = updateTextboxNote(moved, { bgColor: '' }, 4000);
+    expect(page.box).not.toHaveProperty('bgColor');
+    expect(page.box.bgOpacity).toBe(0.4);
+  });
+
+  it('keeps them while the backing is off, for when it is turned back on', () => {
+    const on = make({ bg: true, bgColor: '#e0f2fe', bgOpacity: 0.6 });
+    const off = updateTextboxNote(on, { bg: false }, 2000);
+    expect(off.box).not.toHaveProperty('bg');
+    expect(off.box).toMatchObject({ bgColor: '#e0f2fe', bgOpacity: 0.6 });
+    const back = updateTextboxNote(off, { bg: true }, 3000);
+    expect(back.box).toMatchObject({ bg: true, bgColor: '#e0f2fe', bgOpacity: 0.6 });
+  });
+
+  it('ignores malformed values, keeping what the box had', () => {
+    const note = make({ bg: true, bgColor: '#fce7f3', bgOpacity: 0.7 });
+    for (const bgColor of ['red', '#12345', 'rgb(0,0,0)', '#gggggg']) {
+      expect(updateTextboxNote(note, { bgColor }, 2000).box.bgColor).toBe('#fce7f3');
+    }
+    for (const bgOpacity of [-0.1, 1.5, Number.NaN, Infinity]) {
+      expect(updateTextboxNote(note, { bgOpacity }, 2000).box.bgOpacity).toBe(0.7);
+    }
+    expect(make({ bg: true, bgColor: 'blue', bgOpacity: 2 }).box).not.toHaveProperty('bgColor');
+    expect(make({ bg: true, bgColor: 'blue', bgOpacity: 2 }).box).not.toHaveProperty('bgOpacity');
+  });
+
+  it('drops malformed stored values on the next update', () => {
+    const note = make({ bg: true });
+    const broken = { ...note, box: { ...note.box, bgColor: 'nope', bgOpacity: 'x' } } as never;
+    const fixed = updateTextboxNote(broken, { x: 0.3 }, 2000);
+    expect(fixed.box).not.toHaveProperty('bgColor');
+    expect(fixed.box).not.toHaveProperty('bgOpacity');
+  });
+
+  it('still accepts a box whose stored color or opacity is malformed (they are ignored)', () => {
+    const note = make({ bg: true });
+    expect(isTextboxNote({ ...note, box: { ...note.box, bgColor: 'nope' } } as never)).toBe(true);
+    expect(isTextboxNote({ ...note, box: { ...note.box, bgOpacity: 7 } } as never)).toBe(true);
+  });
+});

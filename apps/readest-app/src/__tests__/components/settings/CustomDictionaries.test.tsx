@@ -10,6 +10,13 @@
  * handoff is supported, enabling it stays exclusive and locks the rest.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+
+// These cases cover the official behavior: the personal fork turns the
+// Readest account off (FORK_DISABLE_READEST_ACCOUNT), so switch it back on here.
+vi.mock('@/utils/fork', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/utils/fork')>()),
+  FORK_DISABLE_READEST_ACCOUNT: false,
+}));
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import * as sortable from '@dnd-kit/sortable';
 

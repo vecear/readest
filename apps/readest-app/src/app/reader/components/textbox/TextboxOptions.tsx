@@ -1,8 +1,13 @@
 import clsx from 'clsx';
-import React from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { FaCheck } from 'react-icons/fa';
-import { RiAddLine, RiSubtractLine } from 'react-icons/ri';
+import { RiAddLine, RiFileTextLine, RiSubtractLine } from 'react-icons/ri';
 
+import {
+  TEXTBOX_BG_COLORS,
+  TEXTBOX_BG_COLOR_NAMES,
+  TEXTBOX_BG_OPACITY,
+} from '@/services/textbox/background';
 import {
   TEXTBOX_COLORS,
   TEXTBOX_COLOR_NAMES,
@@ -26,7 +31,66 @@ interface TextboxOptionsProps {
   /** Boxes are drawn on a backing in the page's color. */
   bg?: boolean;
   onSelectBg?: (bg: boolean) => void;
+  /** The backing's color; empty or absent: the page's color. */
+  bgColor?: string;
+  /** A backing color picked; empty for the page's color. */
+  onSelectBgColor?: (color: string) => void;
+  /** The backing's opacity, 0..1; absent: the default. */
+  bgOpacity?: number;
+  onSelectBgOpacity?: (opacity: number) => void;
 }
+
+// Opacity offered for the backing, in percent.
+const MIN_OPACITY_PCT = 10;
+const OPACITY_STEP_PCT = 5;
+
+const toPct = (opacity: number) =>
+  Math.min(
+    100,
+    Math.max(MIN_OPACITY_PCT, Math.round((opacity * 100) / OPACITY_STEP_PCT) * OPACITY_STEP_PCT),
+  );
+
+interface OpacitySliderProps {
+  opacity: number;
+  onSelect: (opacity: number) => void;
+}
+
+/**
+ * The backing's opacity: the figure follows the thumb, the box changes once
+ * it is let go (the native `change`), so a drag is one restyle and one undo
+ * step rather than one per pixel.
+ */
+const OpacitySlider: React.FC<OpacitySliderProps> = ({ opacity, onSelect }) => {
+  const _ = useTranslation();
+  const pct = toPct(opacity);
+  const [shown, setShown] = useState(pct);
+  useEffect(() => setShown(pct), [pct]);
+  const selectRef = useRef(onSelect);
+  selectRef.current = onSelect;
+  const attach = useCallback((input: HTMLInputElement | null) => {
+    const onChange = (event: Event) =>
+      selectRef.current(Number((event.target as HTMLInputElement).value) / 100);
+    if (input) input.addEventListener('change', onChange);
+    return () => input?.removeEventListener('change', onChange);
+  }, []);
+  return (
+    <div className='flex items-center gap-2'>
+      <span className='shrink-0 text-sm'>{_('Opacity')}</span>
+      <input
+        ref={attach}
+        type='range'
+        aria-label={_('Opacity')}
+        min={MIN_OPACITY_PCT}
+        max={100}
+        step={OPACITY_STEP_PCT}
+        value={shown}
+        onChange={(event) => setShown(Number(event.target.value))}
+        className='range range-xs h-5 min-w-0 flex-1 pointer-coarse:h-8'
+      />
+      <span className='w-10 shrink-0 text-end text-sm tabular-nums'>{`${shown}%`}</span>
+    </div>
+  );
+};
 
 const STEP_BUTTON =
   'flex h-8 min-h-8 w-8 shrink-0 items-center justify-center rounded-md p-0 not-eink:hover:bg-base-200 disabled:opacity-40';
@@ -40,6 +104,10 @@ const TextboxOptions: React.FC<TextboxOptionsProps> = ({
   onSelectPt,
   bg = false,
   onSelectBg,
+  bgColor,
+  onSelectBgColor,
+  bgOpacity,
+  onSelectBgOpacity,
 }) => {
   const _ = useTranslation();
   const { settings } = useSettingsStore();
@@ -52,9 +120,16 @@ const TextboxOptions: React.FC<TextboxOptionsProps> = ({
   const size = nearestPt(pt);
   const smallest = size === TEXTBOX_FONT_PTS[0];
   const largest = size === TEXTBOX_FONT_PTS[TEXTBOX_FONT_PTS.length - 1];
+  const backing = (bgColor ?? '').toLowerCase();
+  const customBacking = !!backing && !(TEXTBOX_BG_COLORS as readonly string[]).includes(backing);
 
   return (
-    <div className='flex flex-col gap-3'>
+    // Bounded and scrolling, so a short phone screen holds every option; the
+    // padding keeps the swatch rings from being clipped.
+    <div
+      data-textbox-options
+      className='flex max-h-[min(70vh,28rem)] flex-col gap-3 overflow-y-auto overscroll-contain p-0.5'
+    >
       {showColors && (
         <div className='grid grid-cols-7 gap-1.5'>
           {TEXTBOX_COLORS.map((hex) => (
@@ -126,6 +201,53 @@ const TextboxOptions: React.FC<TextboxOptionsProps> = ({
           className='toggle toggle-sm shrink-0'
         />
       </label>
+      {bg && showColors && (
+        <>
+          <div className='grid grid-cols-7 gap-1.5'>
+            <button
+              type='button'
+              aria-label={_('Background Color: {{name}}', { name: _('Page Color') })}
+              title={_('Page Color')}
+              aria-pressed={!backing}
+              onClick={() => onSelectBgColor?.('')}
+              style={{ width: swatchSize, height: swatchSize }}
+              className='ring-base-content/30 bg-base-100 text-base-content flex shrink-0 items-center justify-center rounded-full p-0 ring-1'
+            >
+              {!backing ? <FaCheck size={checkSize} /> : <RiFileTextLine size={checkSize + 2} />}
+            </button>
+            {TEXTBOX_BG_COLORS.map((hex) => (
+              <button
+                key={hex}
+                type='button'
+                aria-label={_('Background Color: {{name}}', {
+                  name: _(TEXTBOX_BG_COLOR_NAMES[hex] ?? hex),
+                })}
+                title={_(TEXTBOX_BG_COLOR_NAMES[hex] ?? hex)}
+                aria-pressed={backing === hex}
+                onClick={() => onSelectBgColor?.(hex)}
+                style={{ width: swatchSize, height: swatchSize, backgroundColor: hex }}
+                // Light colors: the ring shows them on a light panel, the
+                // check is dark.
+                className='ring-base-content/30 flex shrink-0 items-center justify-center rounded-full p-0 ring-1'
+              >
+                {backing === hex && <FaCheck size={checkSize} className='text-neutral-800' />}
+              </button>
+            ))}
+            <CustomColorSwatch
+              color={backing || '#ffffff'}
+              selected={customBacking}
+              size={swatchSize}
+              checkSize={checkSize}
+              onPick={(picked) => onSelectBgColor?.(picked)}
+              label={_('Custom Background Color')}
+            />
+          </div>
+          <OpacitySlider
+            opacity={bgOpacity ?? TEXTBOX_BG_OPACITY}
+            onSelect={(opacity) => onSelectBgOpacity?.(opacity)}
+          />
+        </>
+      )}
     </div>
   );
 };

@@ -123,11 +123,39 @@ export function migrateLibraryThenSort(settings: SystemSettings): void {
   delete legacy.librarySortBy2;
 }
 
+/**
+ * Readest CCL: bump when a fork default must reach existing installs. Version 1
+ * turns tap-to-turn off and swipe-to-turn on for mobile (desktop gates both
+ * gestures by platform, see app/reader/utils/pageTurnGestures.ts).
+ */
+export const FORK_DEFAULTS_VERSION = 1;
+
+/**
+ * Apply the fork's page-turn defaults once to settings saved before them, so an
+ * existing install gets them too. Later user changes are kept: the version is
+ * recorded and the migration never runs again on this device. Per-book configs
+ * only store differences from these globals, so books without their own
+ * override follow along. Returns whether `settings` changed.
+ */
+export function migrateForkPageTurnDefaults(settings: SystemSettings, isMobile: boolean): boolean {
+  if ((settings.forkDefaultsVersion ?? 0) >= FORK_DEFAULTS_VERSION) return false;
+  if (isMobile) {
+    settings.globalViewSettings = {
+      ...settings.globalViewSettings,
+      disableClick: true,
+      disableSwipe: false,
+    };
+  }
+  settings.forkDefaultsVersion = FORK_DEFAULTS_VERSION;
+  return true;
+}
+
 export async function loadSettings(ctx: Context): Promise<SystemSettings> {
   const defaultSettings: SystemSettings = {
     ...DEFAULT_SYSTEM_SETTINGS,
     ...(ctx.isMobile ? DEFAULT_MOBILE_SYSTEM_SETTINGS : {}),
     version: SYSTEM_SETTINGS_VERSION,
+    forkDefaultsVersion: FORK_DEFAULTS_VERSION,
     localBooksDir: await ctx.fs.getPrefix('Books'),
     koreaderSyncDeviceId: uuidv4(),
     globalReadSettings: {
@@ -179,6 +207,7 @@ export async function loadSettings(ctx: Context): Promise<SystemSettings> {
   }
 
   migrateLibraryThenSort(settings);
+  const forkDefaultsMigrated = migrateForkPageTurnDefaults(settings, ctx.isMobile);
   // Recover this account's durable edits offline without refreshing its token.
   // Other accounts' edits stay in the journal until their owner signs in.
   const user = JSON.parse(localStorage.getItem('user') || '{}') as { id?: string };
@@ -211,7 +240,7 @@ export async function loadSettings(ctx: Context): Promise<SystemSettings> {
     await saveSettings(ctx.fs, settings);
   }
 
-  if (migrateBookshelfSettings(settings)) {
+  if (migrateBookshelfSettings(settings) || forkDefaultsMigrated) {
     await saveSettings(ctx.fs, settings);
   }
 

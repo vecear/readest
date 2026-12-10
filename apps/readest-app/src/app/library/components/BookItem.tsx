@@ -24,6 +24,7 @@ import { formatAuthors, formatDescription, formatSeries } from '@/utils/book';
 import { splitDuration } from '@/utils/time';
 import { INDETERMINATE_PROGRESS } from '@/utils/transfer';
 import { getBookTags } from '../utils/libraryUtils';
+import { FORK_DISABLE_READEST_ACCOUNT } from '@/utils/fork';
 import ReadingProgress from './ReadingProgress';
 import BookCover from '@/components/BookCover';
 
@@ -354,7 +355,8 @@ const BookItem: React.FC<BookItemProps> = ({
                       className='show-cloud-button -m-2 p-2'
                       onPointerDown={(e) => e.stopPropagation()}
                       onClick={() => {
-                        if (!user) {
+                        // No account in this build: file sync downloads need none.
+                        if (!user && !FORK_DISABLE_READEST_ACCOUNT) {
                           navigateToLogin(router);
                           return;
                         }

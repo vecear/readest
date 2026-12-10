@@ -3,6 +3,7 @@ import { useCallback, useMemo } from 'react';
 import { useEnv } from '@/context/EnvContext';
 import { saveSysSettings } from '@/helpers/settings';
 import { useSettingsStore } from '@/store/settingsStore';
+import { normalizeBgColor, validBgOpacity } from '@/services/textbox/background';
 import { DEFAULT_TEXTBOX_PT, nearestPt, textboxColorFor } from '@/services/textbox/style';
 import type { ReadSettings } from '@/types/settings';
 import type { TextboxStyle } from './useTextboxes';
@@ -19,7 +20,19 @@ export function useTextboxStyle() {
   const color = textboxColorFor(readSettings.textboxColor, settings.globalViewSettings ?? {});
   const pt = nearestPt(readSettings.textboxFontPt ?? DEFAULT_TEXTBOX_PT);
   const bg = readSettings.textboxBackground === true;
-  const style = useMemo((): TextboxStyle => ({ color, pt, ...(bg && { bg }) }), [color, pt, bg]);
+  // Empty or malformed: the page's color; malformed opacity: the default.
+  const bgColor = normalizeBgColor(readSettings.textboxBackgroundColor);
+  const bgOpacity = validBgOpacity(readSettings.textboxBackgroundOpacity);
+  const style = useMemo(
+    (): TextboxStyle => ({
+      color,
+      pt,
+      ...(bg && { bg }),
+      ...(bgColor && { bgColor }),
+      ...(bgOpacity !== null && { bgOpacity }),
+    }),
+    [color, pt, bg, bgColor, bgOpacity],
+  );
 
   const save = useCallback(
     (changes: Partial<ReadSettings>) =>
@@ -33,6 +46,15 @@ export function useTextboxStyle() {
   const setColor = useCallback((next: string) => void save({ textboxColor: next }), [save]);
   const setPt = useCallback((next: number) => void save({ textboxFontPt: next }), [save]);
   const setBg = useCallback((next: boolean) => void save({ textboxBackground: next }), [save]);
+  /** Empty goes back to the page's color. */
+  const setBgColor = useCallback(
+    (next: string) => void save({ textboxBackgroundColor: next }),
+    [save],
+  );
+  const setBgOpacity = useCallback(
+    (next: number) => void save({ textboxBackgroundOpacity: next }),
+    [save],
+  );
 
-  return { style, setColor, setPt, setBg };
+  return { style, setColor, setPt, setBg, setBgColor, setBgOpacity };
 }

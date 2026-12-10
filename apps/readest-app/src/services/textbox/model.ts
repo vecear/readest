@@ -26,6 +26,13 @@ export interface TextboxBox {
    * stays readable. Stored only when on; absent (the default) is transparent.
    */
   bg?: true;
+  /**
+   * The backing's color, `#rrggbb`. Absent: the page's color. Kept while `bg`
+   * is off, so turning the backing back on brings it back.
+   */
+  bgColor?: string;
+  /** The backing's opacity, 0..1. Absent: TEXTBOX_BG_OPACITY. */
+  bgOpacity?: number;
 }
 
 export type TextboxSize = 'small' | 'medium' | 'large';

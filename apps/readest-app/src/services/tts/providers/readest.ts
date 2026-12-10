@@ -5,6 +5,7 @@ import { fetchWithAuth } from '@/utils/fetch';
 import { readNDJSON } from '@/utils/ndjson';
 import { estimateSentenceSeconds } from '../ttsDuration';
 import type { TTSVoice } from '../types';
+import { FORK_DISABLE_READEST_ACCOUNT } from '@/utils/fork';
 import {
   DAILY_QUOTA_EXCEEDED,
   type PrefetchOptions,
@@ -200,6 +201,9 @@ export class ReadestVoiceProvider implements SpeechProvider {
 
   // BufferedTTSClient calls getAllVoices before init: both share one request.
   getAllVoices(): Promise<TTSVoice[]> {
+    // Readest Voice needs a Readest account: with none, no catalog is fetched
+    // and an empty list hides the engine everywhere.
+    if (FORK_DISABLE_READEST_ACCOUNT) return Promise.resolve([]);
     this.#voices ??= this.#fetchVoices();
     return this.#voices;
   }

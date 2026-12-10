@@ -19,11 +19,19 @@ const mocks = vi.hoisted(() => ({
     total: number;
     unit: string;
   } | null,
+  syncProviders: [] as Array<{ kind: string; name: string }>,
 }));
 
 // Personal fork switch, read through a getter so each test picks the behavior.
-const fork = vi.hoisted(() => ({ hidePurchases: false, unlockLocal: false }));
+const fork = vi.hoisted(() => ({
+  hidePurchases: false,
+  unlockLocal: false,
+  disableAccount: false,
+}));
 vi.mock('@/utils/fork', () => ({
+  get FORK_DISABLE_READEST_ACCOUNT() {
+    return fork.disableAccount;
+  },
   FORK_DISABLE_OFFICIAL_UPDATES: true,
   get FORK_HIDE_PURCHASES() {
     return fork.hidePurchases;
@@ -46,7 +54,7 @@ vi.mock('@/hooks/useAICredits', () => ({ useAICredits: () => mocks.aiCredits }))
 vi.mock('@/hooks/useCloudSyncStatus', () => ({
   useCloudSyncStatus: () => ({
     label: 'Sync Now',
-    providers: [],
+    providers: mocks.syncProviders,
     syncing: false,
     failed: false,
     needsSignIn: false,
@@ -130,6 +138,8 @@ afterEach(() => {
   vi.clearAllMocks();
   mocks.aiCredits = null;
   fork.hidePurchases = false;
+  fork.disableAccount = false;
+  mocks.syncProviders = [];
 });
 
 it('opens each Account menu entry on the account page', () => {
@@ -185,4 +195,32 @@ it('drops the Premium upgrade item in the personal fork', () => {
 
   expect(screen.queryByText('Upgrade to Readest Premium')).toBeNull();
   expect(screen.getByText('About Readest')).toBeTruthy();
+});
+
+it('shows no account row and no sign-in entry with the Readest account turned off', () => {
+  fork.disableAccount = true;
+  render(<SettingsMenu onPullLibrary={vi.fn()} setIsDropdownOpen={mocks.setIsDropdownOpen} />);
+
+  for (const label of ['Logged in', 'Sign In', 'Sign Out', 'Account', 'Sync Settings']) {
+    expect(screen.queryByText(label)).toBeNull();
+  }
+  expect(screen.queryByText('Storage,Translation')).toBeNull();
+  // Without a file sync backend there is nothing to sync, so no sync row either.
+  expect(screen.queryByText('Sync Now')).toBeNull();
+  // The transfer queue also serves file sync downloads and stays.
+  expect(screen.getByText('Cloud File Transfers')).toBeTruthy();
+});
+
+it('keeps the library sync row for the file sync backends with the account turned off', () => {
+  fork.disableAccount = true;
+  mocks.syncProviders = [{ kind: 'gdrive', name: 'Google Drive' }];
+  const onPullLibrary = vi.fn();
+  render(
+    <SettingsMenu onPullLibrary={onPullLibrary} setIsDropdownOpen={mocks.setIsDropdownOpen} />,
+  );
+
+  expect(screen.getByText('Library sync via {{provider}}')).toBeTruthy();
+  fireEvent.click(screen.getByText('Sync Now'));
+  expect(onPullLibrary).toHaveBeenCalledWith(true, true);
+  expect(screen.queryByText('Sign In')).toBeNull();
 });

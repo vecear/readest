@@ -42,6 +42,7 @@ import { nextThemeMode } from '@/utils/ambientLight';
 import { saveViewSettings } from '@/helpers/settings';
 import { canToggleFullScreen, toggleFullScreen } from '@/utils/window';
 import { setCoverSpread } from '@/utils/spread';
+import { FORK_DISABLE_READEST_ACCOUNT } from '@/utils/fork';
 import MenuItem from '@/components/MenuItem';
 import Menu from '@/components/Menu';
 
@@ -640,7 +641,9 @@ const ViewMenu: React.FC<ViewMenuProps> = ({
       <MenuItem label={_('Settings')} Icon={PiGear} onClick={openSettingsDialog} />
       <hr aria-hidden='true' className='border-base-300 my-1' />
 
-      <MenuItem label={_('Share Book')} Icon={IoShareOutline} onClick={handleShare} />
+      {!FORK_DISABLE_READEST_ACCOUNT && (
+        <MenuItem label={_('Share Book')} Icon={IoShareOutline} onClick={handleShare} />
+      )}
     </Menu>
   );
 };

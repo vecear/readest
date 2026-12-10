@@ -13,6 +13,7 @@ const STRIPE_RETURN = { section: 'gifts', session_id: 'cs_returning' };
 // switch the fork behavior on.
 const fork = vi.hoisted(() => ({ hidePurchases: false, unlockLocal: false }));
 vi.mock('@/utils/fork', () => ({
+  FORK_DISABLE_READEST_ACCOUNT: false,
   FORK_DISABLE_OFFICIAL_UPDATES: true,
   get FORK_HIDE_PURCHASES() {
     return fork.hidePurchases;

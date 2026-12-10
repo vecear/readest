@@ -19,6 +19,7 @@ import BookDetailView from './BookDetailView';
 import BookDetailEdit from './BookDetailEdit';
 import SourceSelector from './SourceSelector';
 import Spinner from '../Spinner';
+import { FORK_DISABLE_READEST_ACCOUNT } from '@/utils/fork';
 
 interface BookDetailModalProps {
   book: Book;
@@ -371,7 +372,7 @@ const BookDetailModal: React.FC<BookDetailModalProps> = ({
                 onDeleteLocalCopy={handleBookDeleteLocalCopy ? handleDeleteLocalCopy : undefined}
                 onDownload={handleBookDownload ? handleRedownload : undefined}
                 onUpload={handleBookUpload ? handleReupload : undefined}
-                onShare={handleShare}
+                onShare={FORK_DISABLE_READEST_ACCOUNT ? undefined : handleShare}
                 onExport={handleBookExport}
                 onDownloadOffline={
                   handleBookOfflineDownload && isAbsOfflineCapable(book)

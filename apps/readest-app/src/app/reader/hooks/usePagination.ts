@@ -19,6 +19,7 @@ import { getReadingRulerMoveDirection } from '../utils/readingRuler';
 import { isPageOverflowing } from '../utils/pageOverflow';
 import { isDragPastPanEdge } from '../utils/turnGestureArena';
 import { hasReaderControlsOverlay, subscribeReaderOverlays } from '../utils/readerOverlay';
+import { isClickTurnDisabled, isSwipeTurnDisabled } from '../utils/pageTurnGestures';
 import { useTouchInterceptor } from './useTouchInterceptor';
 
 export type ScrollSource = 'touch' | 'mouse';
@@ -382,7 +383,10 @@ export const usePagination = (
               windowY: msg.data.windowY,
             });
             if (!consumed) {
-              if (viewSettings.disableClick || isCenterZone(clientX, zoneStartX, zoneWidth)) {
+              if (
+                isClickTurnDisabled(viewSettings, appService?.isMobile) ||
+                isCenterZone(clientX, zoneStartX, zoneWidth)
+              ) {
                 // A page-filling image/table leaves nowhere else to tap for
                 // its viewer, so the center opens it (#6424). Only media
                 // from the reader's own handlers, which post from this window.
@@ -517,7 +521,10 @@ export const usePagination = (
       const viewRect = containerRef.current?.getBoundingClientRect();
       if (!viewSettings || !viewRect) return;
       const { zoneStartX, zoneCenterX, zoneWidth } = getClickZone(clientX, viewRect, 1);
-      if (viewSettings.disableClick || isCenterZone(clientX, zoneStartX, zoneWidth)) {
+      if (
+        isClickTurnDisabled(viewSettings, appService?.isMobile) ||
+        isCenterZone(clientX, zoneStartX, zoneWidth)
+      ) {
         setHoveredBookKey(hoveredBookKey ? null : bookKey);
         return;
       }
@@ -759,7 +766,7 @@ export const usePagination = (
       const bookData = getBookData(bookKey);
       const viewSettings = getViewSettings(bookKey);
       if (!bookData?.isFixedLayout || viewSettings?.scrolled) return false;
-      if (viewSettings?.disableSwipe) return false;
+      if (!viewSettings || isSwipeTurnDisabled(viewSettings, appService?.isMobile)) return false;
 
       const { deltaX, deltaY, deltaT } = detail;
       // A zoomed page pans under a drag, unless it is pulled past its edge.

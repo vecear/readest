@@ -38,8 +38,15 @@ vi.mock('@/services/environment', async (importOriginal) => ({
   isWebAppPlatform: () => false,
 }));
 // Personal fork switch, read through a getter so each test picks the behavior.
-const fork = vi.hoisted(() => ({ hidePurchases: false, unlockLocal: false }));
+const fork = vi.hoisted(() => ({
+  hidePurchases: false,
+  unlockLocal: false,
+  disableAccount: false,
+}));
 vi.mock('@/utils/fork', () => ({
+  get FORK_DISABLE_READEST_ACCOUNT() {
+    return fork.disableAccount;
+  },
   FORK_DISABLE_OFFICIAL_UPDATES: true,
   get FORK_HIDE_PURCHASES() {
     return fork.hidePurchases;
@@ -71,6 +78,7 @@ afterEach(() => {
   push.mockClear();
   auth.user = null;
   fork.hidePurchases = false;
+  fork.disableAccount = false;
 });
 
 describe('IntegrationsPanel premium cloud-sync rows', () => {
@@ -120,6 +128,45 @@ describe('IntegrationsPanel premium cloud-sync rows in the personal fork', () =>
   it.each(premiumRows)('never routes %s to the plans page', (title) => {
     fork.hidePurchases = true;
     auth.user = { id: 'u1' };
+    render(<IntegrationsPanel />);
+    fireEvent.click(screen.getByRole('button', { name: title }));
+    expect(push).not.toHaveBeenCalled();
+  });
+});
+
+describe('IntegrationsPanel with the Readest account turned off', () => {
+  it('lists no Readest Cloud or Send to Readest row and no text box note', () => {
+    fork.disableAccount = true;
+    fork.hidePurchases = true;
+    render(<IntegrationsPanel />);
+    expect(screen.queryByText('Readest Cloud')).toBeNull();
+    expect(screen.queryByText('Send to Readest')).toBeNull();
+    expect(
+      screen.queryByText(
+        'Text boxes sync only through file sync services such as Google Drive, not through Readest Cloud.',
+      ),
+    ).toBeNull();
+  });
+
+  it('says where app settings sync instead of the Readest account', () => {
+    fork.disableAccount = true;
+    fork.hidePurchases = true;
+    render(<IntegrationsPanel />);
+    expect(
+      screen.queryByText(
+        'App settings, reading statistics, and dictionaries still sync through your Readest account while signed in.',
+      ),
+    ).toBeNull();
+    expect(
+      screen.getByText(
+        'App settings and vocabulary sync through your file sync service. Reading statistics and imported dictionaries stay on this device.',
+      ),
+    ).toBeTruthy();
+  });
+
+  it.each(premiumRows)('keeps %s and never sends it to sign-in', (title) => {
+    fork.disableAccount = true;
+    fork.hidePurchases = true;
     render(<IntegrationsPanel />);
     fireEvent.click(screen.getByRole('button', { name: title }));
     expect(push).not.toHaveBeenCalled();

@@ -20,6 +20,8 @@ import { makeSafeFilename } from '@/utils/misc';
  *       fonts.json                                   ← custom font index
  *       fonts/
  *         <contentId>/<font file name>               ← one custom font
+ *       settings.json                                ← app settings (fork)
+ *       vocabulary.json                              ← vocabulary words (fork)
  *
  * Why hash directories: avoids title collisions and makes title edits a
  * pure metadata operation (no remote rename). The friendly file name
@@ -47,6 +49,10 @@ export const SYNC_BOOK_TRANSLATIONS_DIR = 'translations';
 // `fonts/<contentId>/`. Also additive: older clients never read either.
 export const SYNC_FONTS_FILE = 'fonts.json';
 export const SYNC_FONTS_DIR = 'fonts';
+// App settings and vocabulary words, written by this fork while the Readest
+// account is turned off. Additive like the files above.
+export const SYNC_SETTINGS_FILE = 'settings.json';
+export const SYNC_VOCABULARY_FILE = 'vocabulary.json';
 
 /**
  * Normalise the user-entered rootPath so the rest of the code can rely on
@@ -97,6 +103,14 @@ export const buildLibraryPath = (rootPath: string): string =>
 /** Absolute path of the fonts.json index. */
 export const buildFontsIndexPath = (rootPath: string): string =>
   join(buildBasePath(rootPath), SYNC_FONTS_FILE);
+
+/** Absolute path of the synced app settings file. */
+export const buildSettingsPath = (rootPath: string): string =>
+  join(buildBasePath(rootPath), SYNC_SETTINGS_FILE);
+
+/** Absolute path of the synced vocabulary file. */
+export const buildVocabularyPath = (rootPath: string): string =>
+  join(buildBasePath(rootPath), SYNC_VOCABULARY_FILE);
 
 /** Absolute path of one font's directory, keyed by its contentId. */
 export const buildFontDirPath = (rootPath: string, contentId: string): string =>

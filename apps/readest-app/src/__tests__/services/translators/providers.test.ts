@@ -1,5 +1,12 @@
 // @vitest-environment happy-dom
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+
+// These cases cover the official behavior: the personal fork turns the
+// Readest account off (FORK_DISABLE_READEST_ACCOUNT), so switch it back on here.
+vi.mock('@/utils/fork', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/utils/fork')>()),
+  FORK_DISABLE_READEST_ACCOUNT: false,
+}));
 import { fetch as tauriFetch } from '@tauri-apps/plugin-http';
 import { isTauriAppPlatform } from '@/services/environment';
 import { initSimpleCC, runSimpleCC } from '@/utils/simplecc';

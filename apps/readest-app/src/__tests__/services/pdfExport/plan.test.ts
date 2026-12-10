@@ -84,6 +84,36 @@ describe('planTextbox', () => {
     expect(annot.background).toEqual({ color: [1, 1, 1], opacity: TEXTBOX_BG_OPACITY });
   });
 
+  it('fills a box with bg in its own color and opacity', () => {
+    const base = textbox('t') as TextboxNote;
+    const note = {
+      ...base,
+      box: { ...base.box, bg: true as const, bgColor: '#fef9c3', bgOpacity: 0.5 },
+    };
+    const annot = planTextbox(textboxRequest(note, a4), a4, 40);
+    expect(annot.background!.opacity).toBe(0.5);
+    const [r, g, b] = annot.background!.color;
+    expect(r).toBeCloseTo(254 / 255);
+    expect(g).toBeCloseTo(249 / 255);
+    expect(b).toBeCloseTo(195 / 255);
+  });
+
+  it('keeps white for a box with only an opacity, and ignores a malformed color', () => {
+    const base = textbox('t') as TextboxNote;
+    const note = {
+      ...base,
+      box: { ...base.box, bg: true as const, bgColor: 'nope', bgOpacity: 0.25 },
+    };
+    const annot = planTextbox(textboxRequest(note, a4), a4, 40);
+    expect(annot.background).toEqual({ color: [1, 1, 1], opacity: 0.25 });
+  });
+
+  it('gives no backing to a box with a color but bg off', () => {
+    const base = textbox('t') as TextboxNote;
+    const note = { ...base, box: { ...base.box, bgColor: '#fef9c3', bgOpacity: 0.5 } };
+    expect(planTextbox(textboxRequest(note, a4), a4, 40)).not.toHaveProperty('background');
+  });
+
   it('plans a box without bg exactly as before, with no background key', () => {
     const annot = planTextbox(textboxRequest(textbox('t') as TextboxNote, a4), a4, 40);
     expect(annot).not.toHaveProperty('background');

@@ -1,6 +1,6 @@
 import { useCustomTranslatorStore } from '@/store/customTranslatorStore';
 import { TranslationProvider } from '../types';
-import { FORK_HIDE_PURCHASES } from '@/utils/fork';
+import { FORK_DISABLE_READEST_ACCOUNT, FORK_HIDE_PURCHASES } from '@/utils/fork';
 import { createCustomTranslator } from '../custom';
 import { deeplProvider } from './deepl';
 import { azureProvider } from './azure';
@@ -41,7 +41,12 @@ export const getTranslators = (): TranslationProvider[] => {
     .getState()
     .getAvailableTranslators()
     .map(createCustomTranslator);
-  return [...availableTranslators, ...custom];
+  // Providers that need a Readest account (the official DeepL quota) are
+  // left out when the account is turned off.
+  const builtin = FORK_DISABLE_READEST_ACCOUNT
+    ? availableTranslators.filter((translator) => !translator.authRequired)
+    : availableTranslators;
+  return [...builtin, ...custom];
 };
 
 export const getTranslator = (name: TranslatorName): TranslationProvider | undefined => {

@@ -3,6 +3,13 @@ import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+// These cases cover the official behavior: the personal fork turns the
+// Readest account off (FORK_DISABLE_READEST_ACCOUNT), so switch it back on here.
+vi.mock('@/utils/fork', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/utils/fork')>()),
+  FORK_DISABLE_READEST_ACCOUNT: false,
+}));
+
 const { authFetch, app } = vi.hoisted(() => ({
   authFetch: vi.fn<typeof fetch>(),
   app: { client: null as SupabaseClient | null },

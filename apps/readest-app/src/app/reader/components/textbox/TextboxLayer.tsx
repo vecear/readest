@@ -5,6 +5,7 @@ import { useTranslation } from '@/hooks/useTranslation';
 import {
   TEXTBOX_BG_OPACITY,
   textboxBackgroundFill,
+  textboxBoxPaper,
   type Paper,
 } from '@/services/textbox/background';
 import { frameAt, placeTextbox, pointOnPage, type PageFrame } from '@/services/textbox/layout';
@@ -18,6 +19,7 @@ import {
 } from '@/services/textbox/resize';
 import { followPointerDrag } from '../annotationSelect/pointerDrag';
 import AnnotationDeleteButton from './AnnotationDeleteButton';
+import { inTextboxPanel } from './panelTarget';
 import TextboxInputBar from './TextboxInputBar';
 import { useCoarsePointer } from './useCoarsePointer';
 
@@ -78,7 +80,11 @@ interface TextboxLayerProps {
   onSelect?: (id: string) => void;
   /** Sets a box's place, width and height (page fractions) from a grip. */
   onResize?: (id: string, geometry: TextboxGeometry) => void;
-  /** The backing of boxes with `bg`: the page's color as shown (default white). */
+  /**
+   * The backing of boxes with `bg` and no color or opacity of their own: the
+   * page's color as shown (default white). `mono` (black-and-white e-ink)
+   * keeps it for every box.
+   */
   paper?: Paper;
 }
 
@@ -150,7 +156,6 @@ const TextboxLayer: React.FC<TextboxLayerProps> = ({
   paper = WHITE_PAPER,
 }) => {
   const _ = useTranslation();
-  const backing = textboxBackgroundFill(paper);
   const [drag, setDrag] = useState<Drag | null>(null);
   const [resizing, setResizing] = useState<Resize | null>(null);
   const interactive = active || selectable;
@@ -323,6 +328,8 @@ const TextboxLayer: React.FC<TextboxLayerProps> = ({
               : 'hover:outline-dashed hover:outline-1'
             : null;
         const bgPad = Math.max(BG_MIN_PAD, placed.fontSize * BG_PAD_EM);
+        // The box's own color and opacity, else the page's paper.
+        const backing = box.box.bg ? textboxBackgroundFill(textboxBoxPaper(box.box, paper)) : '';
         return (
           <div
             key={box.id}
@@ -384,7 +391,11 @@ const TextboxLayer: React.FC<TextboxLayerProps> = ({
                 placeholder={_('Type here')}
                 spellCheck={false}
                 onChange={(event) => onEditTextChange(event.target.value)}
-                onBlur={onCommit}
+                // The floating style panel keeps the edit going (it ends it
+                // itself when the focus leaves it for elsewhere).
+                onBlur={(event) => {
+                  if (!inTextboxPanel(event.relatedTarget)) onCommit();
+                }}
                 onKeyDown={(event) => {
                   event.stopPropagation();
                   const finish =

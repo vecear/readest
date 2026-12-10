@@ -15,10 +15,19 @@ const h = vi.hoisted(() => ({
   overlay: null as Props | null,
   handle: { undo: vi.fn(), redo: vi.fn(), restyle: vi.fn() },
   hw: { undo: vi.fn(), redo: vi.fn(), selectTool: vi.fn(), setErasing: vi.fn() },
-  saved: { color: '#e11d48', pt: 10 } as { color: string; pt: number; bg?: boolean },
+  saved: { color: '#e11d48', pt: 10 } as {
+    color: string;
+    pt: number;
+    bg?: boolean;
+    bgColor?: string;
+    bgOpacity?: number;
+  },
   setColor: vi.fn(),
   setPt: vi.fn(),
   setBg: vi.fn(),
+  setBgColor: vi.fn(),
+  setBgOpacity: vi.fn(),
+  desktop: false,
 }));
 
 vi.mock('@/app/reader/components/textbox/useTextboxStyle', () => ({
@@ -27,6 +36,8 @@ vi.mock('@/app/reader/components/textbox/useTextboxStyle', () => ({
     setColor: h.setColor,
     setPt: h.setPt,
     setBg: h.setBg,
+    setBgColor: h.setBgColor,
+    setBgOpacity: h.setBgOpacity,
   }),
 }));
 
@@ -62,7 +73,7 @@ vi.mock('@/store/bookDataStore', () => ({
 }));
 vi.mock('@/app/reader/components/annotationSelect/useDesktopAnnotations', () => ({
   useDesktopAnnotations: () => ({
-    desktop: false,
+    desktop: h.desktop,
     ink: { bounds: null, nudge: () => false },
     takePendingErase: () => false,
   }),
@@ -104,6 +115,7 @@ beforeEach(() => {
   h.lineAvailable = true;
   h.dock = h.canvas = h.overlay = null;
   h.saved = { color: '#e11d48', pt: 10 };
+  h.desktop = false;
   vi.clearAllMocks();
 });
 afterEach(cleanup);
@@ -219,5 +231,51 @@ describe('text backing in the handwriting overlay', () => {
     expect(dock()['textBg']).toBe(false);
     act(() => void h.overlay!['onSelectedStyleChange']!({ color: '#1a1a1a', pt: 8, bg: true }));
     expect(dock()['textBg']).toBe(true);
+  });
+
+  it('shows the saved backing color and opacity, and saves and applies new ones', () => {
+    h.saved = { color: '#e11d48', pt: 10, bg: true, bgColor: '#fef9c3', bgOpacity: 0.5 };
+    renderOverlay();
+    expect(dock()['textBgColor']).toBe('#fef9c3');
+    expect(dock()['textBgOpacity']).toBe(0.5);
+    act(() => void dock()['onSelectTextBgColor']!('#dcfce7'));
+    expect(h.setBgColor).toHaveBeenCalledWith('#dcfce7');
+    expect(h.handle.restyle).toHaveBeenCalledWith({ bgColor: '#dcfce7' });
+    act(() => void dock()['onSelectTextBgOpacity']!(0.75));
+    expect(h.setBgOpacity).toHaveBeenCalledWith(0.75);
+    expect(h.handle.restyle).toHaveBeenCalledWith({ bgOpacity: 0.75 });
+  });
+});
+
+describe('floating text style panel wiring', () => {
+  it('is offered to the boxes on desktop only', () => {
+    h.enabled = false;
+    renderOverlay();
+    expect(h.overlay!['stylePanel']).toBe(false);
+    cleanup();
+    h.desktop = true;
+    renderOverlay();
+    expect(h.overlay!['stylePanel']).toBe(true);
+  });
+
+  it('remembers a pick in the panel for new boxes, without entering text mode', () => {
+    h.enabled = false;
+    h.desktop = true;
+    renderOverlay();
+    const picked = h.overlay!['onStylePicked']!;
+    act(() => void picked({ color: '#2563eb' }));
+    act(() => void picked({ pt: 14 }));
+    act(() => void picked({ bg: true }));
+    act(() => void picked({ bgColor: '' }));
+    act(() => void picked({ bgOpacity: 0.4 }));
+    expect(h.setColor).toHaveBeenCalledWith('#2563eb');
+    expect(h.setPt).toHaveBeenCalledWith(14);
+    expect(h.setBg).toHaveBeenCalledWith(true);
+    expect(h.setBgColor).toHaveBeenCalledWith('');
+    expect(h.setBgOpacity).toHaveBeenCalledWith(0.4);
+    // The box itself is restyled by the overlay; the tools stay off.
+    expect(h.handle.restyle).not.toHaveBeenCalled();
+    expect(h.overlay!['active']).toBe(false);
+    expect(h.dock).toBeNull();
   });
 });

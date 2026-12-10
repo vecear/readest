@@ -195,4 +195,24 @@ describe('text backing switch in the style panel', () => {
     fireEvent.click(toggle);
     expect(text.onSelectTextBg).toHaveBeenCalledWith(false);
   });
+
+  it('passes the backing color and opacity through to the style panel', () => {
+    const text = {
+      ...textProps(),
+      textBg: true,
+      textBgColor: '#fef9c3',
+      textBgOpacity: 0.5,
+      onSelectTextBgColor: vi.fn(),
+      onSelectTextBgOpacity: vi.fn(),
+    };
+    openTextOptions(text);
+    const yellow = screen.getByRole('button', { name: 'Background Color: Light Yellow' });
+    expect(yellow.getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(screen.getByRole('button', { name: 'Background Color: Light Green' }));
+    expect(text.onSelectTextBgColor).toHaveBeenCalledWith('#dcfce7');
+    const slider = screen.getByRole('slider', { name: 'Opacity' }) as HTMLInputElement;
+    expect(slider.value).toBe('50');
+    fireEvent.change(slider, { target: { value: '70' } });
+    expect(text.onSelectTextBgOpacity).toHaveBeenCalledWith(0.7);
+  });
 });

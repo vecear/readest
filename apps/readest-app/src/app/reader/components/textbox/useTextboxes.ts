@@ -28,6 +28,10 @@ export interface TextboxStyle {
   pt: number;
   /** Drawn on a backing in the page's color; present only when on. */
   bg?: boolean;
+  /** The backing's color; absent or empty: the page's color. */
+  bgColor?: string;
+  /** The backing's opacity, 0..1; absent: the default. */
+  bgOpacity?: number;
 }
 
 /**
@@ -106,6 +110,9 @@ export function useTextboxes(
         color: style.color,
         text: '',
         bg: style.bg,
+        // The backing's color and opacity go with a backing only.
+        ...(style.bg && style.bgColor && { bgColor: style.bgColor }),
+        ...(style.bg && style.bgOpacity !== undefined && { bgOpacity: style.bgOpacity }),
         cfi,
       });
       setDraft(note);
@@ -113,7 +120,16 @@ export function useTextboxes(
       setEditingId(note.id);
       setSelectedId(note.id);
     },
-    [getView, bookKey, style.pt, style.color, style.bg, pageWidthPt],
+    [
+      getView,
+      bookKey,
+      style.pt,
+      style.color,
+      style.bg,
+      style.bgColor,
+      style.bgOpacity,
+      pageWidthPt,
+    ],
   );
 
   const startEdit = useCallback(
@@ -185,10 +201,12 @@ export function useTextboxes(
     (update: Partial<TextboxStyle>) => {
       const selected = selectedId && boxes.find((b) => b.id === selectedId);
       if (!selected) return;
-      const { color, pt, bg } = update;
+      const { color, pt, bg, bgColor, bgOpacity } = update;
       patch(selected.id, {
         ...(color !== undefined && { color }),
         ...(bg !== undefined && { bg }),
+        ...(bgColor !== undefined && { bgColor }),
+        ...(bgOpacity !== undefined && { bgOpacity }),
         ...(pt !== undefined && { fontSize: ptToFontSize(pt, pageWidthPt(selected.box.page)) }),
       });
     },
@@ -200,8 +218,25 @@ export function useTextboxes(
     const selected = selectedId ? boxes.find((b) => b.id === selectedId) : null;
     if (!selected) return null;
     const pt = nearestPt(fontSizeToPt(selected.box.fontSize, pageWidthPt(selected.box.page)));
-    return { color: selected.color ?? style.color, pt, ...(selected.box.bg && { bg: true }) };
+    const { bg, bgColor, bgOpacity } = selected.box;
+    return {
+      color: selected.color ?? style.color,
+      pt,
+      ...(bg && { bg: true }),
+      ...(bgColor && { bgColor }),
+      ...(bgOpacity !== undefined && { bgOpacity }),
+    };
   }, [selectedId, boxes, pageWidthPt, style.color]);
+
+  const undo = useCallback(() => {
+    const note = historyRef.current.undo(currentNotes());
+    if (note) write(note);
+  }, [currentNotes, write]);
+
+  const redo = useCallback(() => {
+    const note = historyRef.current.redo(currentNotes());
+    if (note) write(note);
+  }, [currentNotes, write]);
 
   const remove = useCallback(
     (id: string) => {
@@ -214,14 +249,14 @@ export function useTextboxes(
       const note = liveBox(id);
       if (!note) return;
       change(note, deleteTextboxNote(note));
-      // The toast has no action button; undo (toolbar or Ctrl+Z) brings it back.
+      // Undo here, on the toolbar or with Ctrl+Z brings it back.
       eventDispatcher.dispatch('toast', {
         type: 'info',
         message: _('Text box deleted'),
-        timeout: 2000,
+        action: { label: _('Undo'), onClick: undo },
       });
     },
-    [editingId, selectedId, draft, liveBox, change, _],
+    [editingId, selectedId, draft, liveBox, change, undo, _],
   );
 
   const deselect = useCallback(() => setSelectedId(null), []);
@@ -234,16 +269,6 @@ export function useTextboxes(
     remove,
     pageWidthPt,
   });
-
-  const undo = useCallback(() => {
-    const note = historyRef.current.undo(currentNotes());
-    if (note) write(note);
-  }, [currentNotes, write]);
-
-  const redo = useCallback(() => {
-    const note = historyRef.current.redo(currentNotes());
-    if (note) write(note);
-  }, [currentNotes, write]);
 
   return {
     boxes,

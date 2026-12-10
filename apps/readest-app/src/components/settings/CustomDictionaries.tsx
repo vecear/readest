@@ -34,6 +34,7 @@ import {
   useCustomTranslatorStore,
 } from '@/store/customTranslatorStore';
 import { isCustomTranslatorAllowed, isSelfHosted } from '@/utils/access';
+import { FORK_DISABLE_READEST_ACCOUNT } from '@/utils/fork';
 import { eventDispatcher } from '@/utils/event';
 import { evictProvider, isSystemDictionaryEnabled } from '@/services/dictionaries/registry';
 import {
@@ -488,7 +489,7 @@ const CustomDictionaries: React.FC<CustomDictionariesProps> = ({ onBack }) => {
           disabled: !aiAvailable,
           reason: aiAvailable
             ? undefined
-            : isSelfHosted()
+            : isSelfHosted() || FORK_DISABLE_READEST_ACCOUNT
               ? _('Add an OpenAI-compatible translator in Custom Translators to use it.')
               : _('Sign in to use it.'),
         });

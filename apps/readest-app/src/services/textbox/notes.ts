@@ -1,5 +1,6 @@
 import type { BookNote } from '@/types/book';
 import { nextBooknoteStamp } from '@/utils/booknoteStamp';
+import { normalizeBgColor, validBgOpacity } from './background';
 import { DEFAULT_TEXTBOX_WIDTH, type TextboxBox } from './model';
 import { fitTextboxSpan } from './width';
 
@@ -12,6 +13,16 @@ const finite = (value: unknown): value is number =>
 
 // The least height kept: a hair, so rounding never makes it zero.
 const MIN_HEIGHT = 0.0001;
+
+/** The backing color and opacity a box keeps: well-formed ones only. */
+const backingOf = (box: TextboxBox): Pick<TextboxBox, 'bgColor' | 'bgOpacity'> => {
+  const bgColor = normalizeBgColor(box.bgColor);
+  const bgOpacity = validBgOpacity(box.bgOpacity);
+  return {
+    ...(bgColor && { bgColor }),
+    ...(bgOpacity !== null && { bgOpacity: round(bgOpacity) }),
+  };
+};
 
 /**
  * The box kept on its page: the corner inside the page, at least a few
@@ -32,6 +43,7 @@ const fitBox = (box: TextboxBox): TextboxBox => {
     ...(finite(box.h) && box.h > 0 && { h: Math.max(round(Math.min(box.h, 1)), MIN_HEIGHT) }),
     fontSize,
     ...(box.bg === true && { bg: true as const }),
+    ...backingOf(box),
   };
 };
 
@@ -64,6 +76,9 @@ export interface NewTextbox {
   text: string;
   /** Draws the box on a backing in the page's color (see TextboxBox.bg). */
   bg?: boolean;
+  /** The backing's color and opacity (see TextboxBox); malformed ones are dropped. */
+  bgColor?: string;
+  bgOpacity?: number;
   /** CFI of the page's section, so the sidebar can go to it. */
   cfi: string;
   now?: number;
@@ -79,6 +94,8 @@ export const createTextboxNote = ({
   color,
   text,
   bg,
+  bgColor,
+  bgOpacity,
   cfi,
   now = Date.now(),
 }: NewTextbox): TextboxNote => ({
@@ -88,7 +105,16 @@ export const createTextboxNote = ({
   page: page + 1,
   color,
   note: text,
-  box: fitBox({ page, x, y, w, fontSize, ...(bg && { bg: true }) }),
+  box: fitBox({
+    page,
+    x,
+    y,
+    w,
+    fontSize,
+    ...(bg && { bg: true }),
+    ...(bgColor !== undefined && { bgColor }),
+    ...(bgOpacity !== undefined && { bgOpacity }),
+  }),
   createdAt: now,
   updatedAt: now,
 });
@@ -107,11 +133,15 @@ export interface TextboxPatch {
   color?: string;
   /** Turns the box's backing on or off (see TextboxBox.bg). */
   bg?: boolean;
+  /** The backing's color; empty goes back to the page's color. A malformed one is ignored. */
+  bgColor?: string;
+  /** The backing's opacity, 0..1. A malformed one is ignored. */
+  bgOpacity?: number;
 }
 
 export const updateTextboxNote = (
   note: TextboxNote,
-  { text, color, cfi, bg, ...geometry }: TextboxPatch,
+  { text, color, cfi, bg, bgColor, bgOpacity, ...geometry }: TextboxPatch,
   now = Date.now(),
 ): TextboxNote => ({
   ...note,
@@ -124,6 +154,9 @@ export const updateTextboxNote = (
     ...geometry,
     page: geometry.page ?? note.box.page,
     ...(bg !== undefined && { bg: bg ? true : undefined }),
+    ...(bgColor === '' && { bgColor: undefined }),
+    ...(bgColor && normalizeBgColor(bgColor) && { bgColor }),
+    ...(validBgOpacity(bgOpacity) !== null && { bgOpacity }),
   }),
   updatedAt: nextBooknoteStamp(note, now),
 });

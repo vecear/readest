@@ -417,6 +417,7 @@ describe('NativeAppService updater in the personal fork', () => {
   test('the official build keeps the updater on Windows and Android', async () => {
     vi.stubEnv('NEXT_PUBLIC_DISABLE_UPDATER', '');
     vi.doMock('@/utils/fork', () => ({
+      FORK_DISABLE_READEST_ACCOUNT: false,
       FORK_DISABLE_OFFICIAL_UPDATES: false,
       FORK_HIDE_PURCHASES: false,
     }));

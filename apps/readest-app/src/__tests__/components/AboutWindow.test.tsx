@@ -78,6 +78,7 @@ vi.mock('next/image', () => ({
 // Personal fork switch, read through a getter so each test picks the behavior.
 const fork = vi.hoisted(() => ({ disableUpdates: false, unlockLocal: false }));
 vi.mock('@/utils/fork', () => ({
+  FORK_DISABLE_READEST_ACCOUNT: false,
   get FORK_DISABLE_OFFICIAL_UPDATES() {
     return fork.disableUpdates;
   },

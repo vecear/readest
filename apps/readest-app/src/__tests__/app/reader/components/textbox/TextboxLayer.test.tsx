@@ -139,6 +139,24 @@ describe('TextboxLayer', () => {
     expect(p.onCommit).toHaveBeenCalledTimes(2);
   });
 
+  it('keeps editing when the focus moves into the floating style panel', () => {
+    const p = props({ selectable: true, editingId: 'a', selectedId: 'a', editText: 'x' });
+    render(<TextboxLayer {...p} />);
+    const panel = document.createElement('div');
+    panel.setAttribute('data-textbox-panel', '');
+    const select = document.createElement('select');
+    panel.appendChild(select);
+    document.body.appendChild(panel);
+    try {
+      fireEvent.blur(screen.getByRole('textbox'), { relatedTarget: select });
+      expect(p.onCommit).not.toHaveBeenCalled();
+      fireEvent.blur(screen.getByRole('textbox'), { relatedTarget: document.body });
+      expect(p.onCommit).toHaveBeenCalledTimes(1);
+    } finally {
+      panel.remove();
+    }
+  });
+
   it('drops the selection with the edit on Escape, so the next Escape closes the tool', () => {
     const p = props({ active: true, editingId: 'a', selectedId: 'a', editText: 'x' });
     render(<TextboxLayer {...p} />);
@@ -234,5 +252,46 @@ describe('TextboxLayer backing (box.bg)', () => {
     );
     expect(boxEl('a').style.backgroundColor).not.toBe('');
     expect(screen.getByRole('textbox').className).toContain('bg-transparent');
+  });
+
+  const tinted = (id: string, extra: Record<string, unknown>) => ({
+    ...box(id),
+    box: { ...box(id).box, bg: true as const, ...extra },
+  });
+  const fill = (id: string) => boxEl(id).style.backgroundColor.replace(/\s/g, '');
+
+  it('draws a box in its own backing color and opacity', () => {
+    render(
+      <TextboxLayer
+        {...props({
+          boxes: [
+            tinted('a', { bgColor: '#fef9c3', bgOpacity: 0.5 }),
+            { ...tinted('b', { bgOpacity: 0.3 }), id: 'b' },
+          ],
+          paper: { color: '#1e1e1e', opacity: 0.9 },
+        })}
+      />,
+    );
+    expect(fill('a')).toBe('rgba(254,249,195,0.5)');
+    // No color of its own: the page's, at the box's opacity.
+    expect(fill('b')).toBe('rgba(30,30,30,0.3)');
+  });
+
+  it('draws no backing for a box with a color but bg off', () => {
+    const plain = { ...box('a'), box: { ...box('a').box, bgColor: '#fef9c3' } };
+    render(<TextboxLayer {...props({ boxes: [plain] })} />);
+    expect(boxEl('a').style.backgroundColor).toBe('');
+  });
+
+  it('keeps opaque white on black-and-white e-ink, whatever the box asks for', () => {
+    render(
+      <TextboxLayer
+        {...props({
+          boxes: [tinted('a', { bgColor: '#fef9c3', bgOpacity: 0.2 })],
+          paper: { color: '#ffffff', opacity: 1, mono: true },
+        })}
+      />,
+    );
+    expect(fill('a')).toBe('rgba(255,255,255,1)');
   });
 });

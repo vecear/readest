@@ -20,6 +20,7 @@ import { CapturedPageTurn, CapturedTurnStyle, type CapturedTurnHost } from '../u
 import { NativePageTurn, type NativePaperResult } from '../utils/nativePageTurn';
 import { RetainedPageTurn } from '../utils/retainedPageTurn';
 import { PageTurnBuffer } from '../utils/pageTurnBuffer';
+import { isSwipeTurnDisabled } from '../utils/pageTurnGestures';
 import {
   createTurnGestureIntent as createArenaIntent,
   NATIVE_CAPTURED_TURN_ATTRIBUTE,
@@ -133,12 +134,13 @@ export const applyPageTurnAttributes = (
   }
   // A page wipe's swipes don't turn pages: its page copy takes most of them.
   const wiping = !animated && !viewSettings.scrolled;
-  if (viewSettings.disableSwipe || captured || wiping) {
+  const swipeDisabled = isSwipeTurnDisabled(viewSettings, getInitializedAppService()?.isMobile);
+  if (swipeDisabled || captured || wiping) {
     view.renderer.setAttribute('no-swipe', '');
   } else {
     view.renderer.removeAttribute('no-swipe');
   }
-  if (captured && !viewSettings.disableSwipe) {
+  if (captured && !swipeDisabled) {
     view.renderer.setAttribute(NATIVE_CAPTURED_TURN_ATTRIBUTE, captured);
   } else {
     view.renderer.removeAttribute(NATIVE_CAPTURED_TURN_ATTRIBUTE);
@@ -1183,7 +1185,7 @@ export const useCapturedTurn = (bookKey: string, viewRef: React.RefObject<Foliat
           !currentView.renderer.scrollLocked &&
           !intent.earlyClaimBlocked &&
           viewSettings &&
-          !viewSettings.disableSwipe
+          !isSwipeTurnDisabled(viewSettings, getInitializedAppService()?.isMobile)
         ) {
           const style = getCapturedTurnStyle(viewSettings, isFixedLayout());
           if (style) {
@@ -1225,7 +1227,10 @@ export const useCapturedTurn = (bookKey: string, viewRef: React.RefObject<Foliat
             if (shouldInvalidate) controller.invalidatePreparedCapture();
             return false;
           }
-          if (!viewSettings || viewSettings.disableSwipe) {
+          if (
+            !viewSettings ||
+            isSwipeTurnDisabled(viewSettings, getInitializedAppService()?.isMobile)
+          ) {
             gestureIntentRef.current = null;
             controller.releasePreparedCapture();
             return false;

@@ -105,6 +105,8 @@ export const BACKUP_SETTINGS_BLACKLIST = [
   // migrations are not skipped.
   'version',
   'migrationVersion',
+  // Personal fork: the page-turn defaults migration is per device.
+  'forkDefaultsVersion',
 ] as const;
 
 /**
@@ -136,6 +138,9 @@ export const BACKUP_SETTINGS_CREDENTIAL_FIELDS = [
   // unencrypted backup zips unless the user opts into including credentials.
   's3.accessKeyId',
   's3.secretAccessKey',
+  // Personal fork: the WebDAV login is a credential too.
+  'webdav.username',
+  'webdav.password',
   'aiSettings.aiGatewayApiKey',
   'aiSettings.openrouterApiKey',
 ] as const;

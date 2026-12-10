@@ -1,6 +1,13 @@
 // @vitest-environment node
 import { describe, test, expect, beforeEach, vi } from 'vitest';
 
+// These cases cover the official behavior: the personal fork turns the
+// Readest account off (FORK_DISABLE_READEST_ACCOUNT), so switch it back on here.
+vi.mock('@/utils/fork', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/utils/fork')>()),
+  FORK_DISABLE_READEST_ACCOUNT: false,
+}));
+
 // transferManager is a singleton with heavy dependencies; mock it so the test
 // only observes whether ingestFile decided to queue an upload.
 vi.mock('@/services/transferManager', () => ({

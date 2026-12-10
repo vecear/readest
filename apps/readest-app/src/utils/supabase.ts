@@ -1,6 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { getRuntimeConfig } from '@/services/runtimeConfig';
 import { withAuthRequestTimeout } from './authRequestTimeout';
+import { FORK_DISABLE_READEST_ACCOUNT } from './fork';
 
 const supabaseUrl =
   getRuntimeConfig()?.supabaseUrl ||
@@ -52,12 +53,22 @@ const proxyAuthFetch: typeof fetch = async (input, init) => {
   }
 };
 
+// With the Readest account turned off, the app's client keeps no session (so it
+// never restores or refreshes a stored one) and refuses to send any request.
+const accountDisabledFetch: typeof fetch = () =>
+  Promise.reject(new Error('The Readest account is disabled in this build'));
+
 export const supabase = createClient(
   supabaseUrl,
   supabaseAnonKey,
-  READEST_CLOUD_HOSTS.includes(new URL(supabaseUrl).hostname)
-    ? { auth: { storageKey: 'sb-readest-auth-token' }, global: { fetch: proxyAuthFetch } }
-    : { global: { fetch: authFetch } },
+  FORK_DISABLE_READEST_ACCOUNT && typeof window !== 'undefined'
+    ? {
+        auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+        global: { fetch: accountDisabledFetch },
+      }
+    : READEST_CLOUD_HOSTS.includes(new URL(supabaseUrl).hostname)
+      ? { auth: { storageKey: 'sb-readest-auth-token' }, global: { fetch: proxyAuthFetch } }
+      : { global: { fetch: authFetch } },
 );
 
 export const createSupabaseClient = (accessToken?: string) => {

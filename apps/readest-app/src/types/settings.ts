@@ -108,6 +108,10 @@ export interface ReadSettings {
   textboxFontPt: number;
   /** New text boxes are drawn on a backing in the page's color (off: transparent). */
   textboxBackground: boolean;
+  /** The backing's color for new text boxes, `#rrggbb`; empty follows the page's color. */
+  textboxBackgroundColor: string;
+  /** The backing's opacity for new text boxes, 0..1. */
+  textboxBackgroundOpacity: number;
 }
 
 export interface KOSyncSettings {
@@ -514,6 +518,12 @@ export interface HardwarePageTurnerSettings {
 export interface SystemSettings {
   version: number;
   migrationVersion: number;
+  /**
+   * Readest CCL: the fork's one-off default changes already applied to this
+   * device's settings (see `migrateForkPageTurnDefaults`). Device-local, never
+   * synced.
+   */
+  forkDefaultsVersion?: number;
   localBooksDir: string;
   customRootDir?: string;
   /**

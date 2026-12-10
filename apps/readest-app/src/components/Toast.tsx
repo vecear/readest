@@ -6,6 +6,28 @@ import { getHorizontalInsetStyle } from '@/utils/insets';
 
 export type ToastType = 'info' | 'success' | 'warning' | 'error';
 
+export interface ToastAction {
+  label: string;
+  onClick: () => void;
+}
+
+// The `detail` of a `toast` event dispatched through `eventDispatcher`.
+export interface ToastDetail {
+  message: string;
+  type?: ToastType;
+  timeout?: number;
+  className?: string;
+  callback?: (() => void) | null;
+  // Renders a button inside the toast; clicking it runs `onClick` and closes
+  // the toast right away.
+  action?: ToastAction;
+}
+
+const DEFAULT_TOAST_TIMEOUT = 5000;
+// An actionable toast stays up at least this long unless the caller passes a
+// `timeout`, so there is time to reach its button.
+const ACTION_TOAST_MIN_TIMEOUT = 5000;
+
 // The top bar a `toast-top` toast has to clear, plus the gap daisyUI 4 drew as
 // `.toast` padding. daisyUI 5 moved that padding into the insets, which the
 // `top` below overrides, so the toast carries the gap itself.
@@ -23,11 +45,14 @@ export const Toast = () => {
   const [toastType, setToastType] = useState<ToastType>('info');
   const [toastTimeout, setToastTimeout] = useState(5000);
   const [messageClass, setMessageClass] = useState('');
+  const [toastAction, setToastAction] = useState<ToastAction | null>(null);
   const [isVisible, setIsVisible] = useState(false);
   const toastDismissTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const toastClassMap = {
-    info: 'toast-info toast-center toast-middle',
+    // Not `toast-middle`: a centered toast covers the text being read or
+    // annotated. Share the top slot the other types use, below the top bar.
+    info: 'toast-info toast-top toast-center',
     success: 'toast-success toast-top sm:toast-end toast-center',
     warning: 'toast-warning toast-top sm:toast-end toast-center',
     error: 'toast-error toast-top sm:toast-end toast-center',
@@ -100,17 +125,28 @@ export const Toast = () => {
       };
     }
     return;
-  }, [toastMessage, toastTimeout]);
+    // A new action restarts the timer even when the message repeats (e.g. a
+    // second delete with the same "deleted" text and a fresh undo).
+  }, [toastMessage, toastTimeout, toastAction]);
 
   const handleShowToast = async (event: CustomEvent) => {
-    const { message, type = 'info', timeout, className = '', callback = null } = event.detail;
+    const {
+      message,
+      type = 'info',
+      timeout,
+      className = '',
+      callback = null,
+      action,
+    } = event.detail as ToastDetail;
     setToastMessage(message);
     setToastType(type);
     if (timeout) setToastTimeout(timeout);
+    else if (action) setToastTimeout(ACTION_TOAST_MIN_TIMEOUT);
     if (callback && typeof callback === 'function') {
-      setTimeout(() => callback(), timeout || 5000);
+      setTimeout(() => callback(), timeout || DEFAULT_TOAST_TIMEOUT);
     }
     setMessageClass(className);
+    setToastAction(action ?? null);
   };
 
   useEffect(() => {
@@ -126,14 +162,28 @@ export const Toast = () => {
     if (toastDismissTimeout.current) clearTimeout(toastDismissTimeout.current);
   };
 
+  const handleAction = () => {
+    const action = toastAction;
+    if (!action) return;
+    // Drop the button first so a second click during the fade-out can't run
+    // the action twice.
+    setToastAction(null);
+    handleDismiss();
+    action.onClick();
+  };
+
   return (
     toastMessage && (
       <div
         data-capture-invalidating-overlay='true'
+        role='status'
+        aria-live='polite'
         // Keep daisyUI's content-sized width, but retain the desktop cap
         // without allowing it to override the mobile viewport gutters.
+        // `pointer-events-none`: the toast must never swallow taps, pen
+        // strokes or drags on the page under it; only its buttons opt back in.
         className={clsx(
-          'toast z-[130] max-w-[min(var(--breakpoint-sm),calc(100vw-2rem))] transition-all duration-300',
+          'toast pointer-events-none z-[130] max-w-[min(var(--breakpoint-sm),calc(100vw-2rem))] transition-all duration-300',
           toastClassMap[toastType],
           isVisible ? 'scale-100 opacity-100' : 'scale-95 opacity-0',
         )}
@@ -183,11 +233,28 @@ export const Toast = () => {
             ))}
           </span>
 
+          {/* Action button */}
+          {toastAction && (
+            <button
+              type='button'
+              onClick={handleAction}
+              className={clsx(
+                'pointer-events-auto shrink-0 rounded-lg border border-current px-3 py-1',
+                'font-sans text-sm font-semibold transition-colors',
+                toastType === 'info'
+                  ? 'hover:bg-base-300 active:bg-base-300'
+                  : 'hover:bg-white/20 active:bg-white/30',
+              )}
+            >
+              {toastAction.label}
+            </button>
+          )}
+
           {/* Close button */}
           <button
             onClick={handleDismiss}
             className={clsx(
-              'shrink-0 rounded-lg p-1 transition-colors',
+              'pointer-events-auto shrink-0 rounded-lg p-1 transition-colors',
               toastType === 'info'
                 ? 'hover:bg-base-300 hidden'
                 : 'hover:bg-white/20 active:bg-white/30',

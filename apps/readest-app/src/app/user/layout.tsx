@@ -1,4 +1,6 @@
 import { Metadata } from 'next';
+import { FORK_DISABLE_READEST_ACCOUNT } from '@/utils/fork';
+import AccountDisabledRedirect from '@/app/auth/components/AccountDisabledRedirect';
 
 export const metadata: Metadata = {
   title: 'Account & Sign In',
@@ -7,5 +9,5 @@ export const metadata: Metadata = {
 };
 
 export default function ProfileLayout({ children }: { children: React.ReactNode }) {
-  return <>{children}</>;
+  return FORK_DISABLE_READEST_ACCOUNT ? <AccountDisabledRedirect /> : <>{children}</>;
 }

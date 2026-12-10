@@ -26,7 +26,39 @@ export interface PaperSettings {
 export interface Paper {
   color: string;
   opacity: number;
+  /**
+   * Black-and-white e-ink: the backing is always this paper, whatever color
+   * or opacity a box asks for.
+   */
+  mono?: true;
 }
+
+/**
+ * Backing colors offered in the toolbar, after the page's own color: light
+ * tints that keep dark text readable.
+ */
+export const TEXTBOX_BG_COLORS = [
+  '#ffffff', // white
+  '#fef9c3', // light yellow
+  '#dcfce7', // light green
+  '#dbeafe', // light blue
+  '#fce7f3', // light pink
+  '#ffedd5', // light orange
+  '#ede9fe', // light purple
+  '#e5e7eb', // light gray
+] as const;
+
+/** Each offered backing color's name (an English translation key). */
+export const TEXTBOX_BG_COLOR_NAMES: Record<string, string> = {
+  '#ffffff': 'White',
+  '#fef9c3': 'Light Yellow',
+  '#dcfce7': 'Light Green',
+  '#dbeafe': 'Light Blue',
+  '#fce7f3': 'Light Pink',
+  '#ffedd5': 'Light Orange',
+  '#ede9fe': 'Light Purple',
+  '#e5e7eb': 'Light Gray',
+};
 
 const WHITE = '#ffffff';
 
@@ -80,4 +112,30 @@ export const textboxPaper = (s: PaperSettings): Paper => {
 export const textboxBackgroundFill = ({ color, opacity }: Paper): string => {
   const [r, g, b] = channels(color) ?? [255, 255, 255];
   return `rgba(${r}, ${g}, ${b}, ${opacity})`;
+};
+
+/** A stored backing color as lower-case `#rrggbb`, or null when it is not a hex color. */
+export const normalizeBgColor = (value: unknown): string | null => {
+  if (typeof value !== 'string') return null;
+  const rgb = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(value.trim()) ? channels(value) : null;
+  return rgb ? toHex(rgb) : null;
+};
+
+/** A stored backing opacity, or null when it is not a number from 0 to 1. */
+export const validBgOpacity = (value: unknown): number | null =>
+  typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 1 ? value : null;
+
+/**
+ * The backing of one box: its own color and opacity where it has them, else
+ * the page's paper. Black-and-white e-ink keeps its plain paper.
+ */
+export const textboxBoxPaper = (
+  box: { bgColor?: unknown; bgOpacity?: unknown },
+  paper: Paper,
+): Paper => {
+  if (paper.mono) return paper;
+  return {
+    color: normalizeBgColor(box.bgColor) ?? paper.color,
+    opacity: validBgOpacity(box.bgOpacity) ?? paper.opacity,
+  };
 };

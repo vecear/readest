@@ -15,28 +15,30 @@ export function useTextboxPaper(bookKey: string, isPDF: boolean): Paper {
   const { themeCode, isDarkMode } = useThemeStore();
   // WebKit cannot recolor a PDF canvas, so the theme never reaches the page there.
   const themeApplies = appService?.supportsCanvasContext2DFilter !== false;
-  return useMemo(
-    () =>
-      textboxPaper({
-        isPDF,
-        isDarkMode,
-        themeBg: themeCode.bg,
-        applyThemeToPDF: themeApplies && !!viewSettings?.applyThemeToPDF,
-        invertImgColorInDark: !!viewSettings?.invertImgColorInDark,
-        overrideColor: !!viewSettings?.overrideColor,
-        isEink: !!viewSettings?.isEink,
-        isColorEink: !!viewSettings?.isColorEink,
-      }),
-    [
+  const mono = !!viewSettings?.isEink && !viewSettings?.isColorEink;
+  return useMemo(() => {
+    const paper = textboxPaper({
       isPDF,
       isDarkMode,
-      themeCode.bg,
-      themeApplies,
-      viewSettings?.applyThemeToPDF,
-      viewSettings?.invertImgColorInDark,
-      viewSettings?.overrideColor,
-      viewSettings?.isEink,
-      viewSettings?.isColorEink,
-    ],
-  );
+      themeBg: themeCode.bg,
+      applyThemeToPDF: themeApplies && !!viewSettings?.applyThemeToPDF,
+      invertImgColorInDark: !!viewSettings?.invertImgColorInDark,
+      overrideColor: !!viewSettings?.overrideColor,
+      isEink: !!viewSettings?.isEink,
+      isColorEink: !!viewSettings?.isColorEink,
+    });
+    // Black-and-white e-ink: plain paper for every box, whatever its color.
+    return mono ? { ...paper, mono: true as const } : paper;
+  }, [
+    mono,
+    isPDF,
+    isDarkMode,
+    themeCode.bg,
+    themeApplies,
+    viewSettings?.applyThemeToPDF,
+    viewSettings?.invertImgColorInDark,
+    viewSettings?.overrideColor,
+    viewSettings?.isEink,
+    viewSettings?.isColorEink,
+  ]);
 }

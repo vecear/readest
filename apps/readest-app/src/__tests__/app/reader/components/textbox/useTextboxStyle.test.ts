@@ -92,4 +92,46 @@ describe('useTextboxStyle', () => {
     };
     expect(renderHook(() => useTextboxStyle()).result.current.style.color).toBe('#2563eb');
   });
+
+  it('starts with the page color and the default opacity, and keeps saved ones', () => {
+    const { result } = renderHook(() => useTextboxStyle());
+    expect(result.current.style.bgColor).toBeUndefined();
+    expect(result.current.style.bgOpacity).toBeUndefined();
+    m.settings.globalReadSettings = {
+      textboxBackground: true,
+      textboxBackgroundColor: '#fef9c3',
+      textboxBackgroundOpacity: 0.55,
+    };
+    const { result: saved } = renderHook(() => useTextboxStyle());
+    expect(saved.current.style).toMatchObject({ bg: true, bgColor: '#fef9c3', bgOpacity: 0.55 });
+  });
+
+  it('ignores a malformed saved backing color or opacity', () => {
+    m.settings.globalReadSettings = {
+      textboxBackgroundColor: 'yellow',
+      textboxBackgroundOpacity: 4,
+    };
+    const { result } = renderHook(() => useTextboxStyle());
+    expect(result.current.style.bgColor).toBeUndefined();
+    expect(result.current.style.bgOpacity).toBeUndefined();
+  });
+
+  it('saves the backing color and opacity into the read settings', () => {
+    const { result } = renderHook(() => useTextboxStyle());
+    act(() => result.current.setBgColor('#dbeafe'));
+    expect(m.saveSysSettings).toHaveBeenLastCalledWith({ env: 'test' }, 'globalReadSettings', {
+      handwritingColor: '#1a1a1a',
+      textboxBackgroundColor: '#dbeafe',
+    });
+    act(() => result.current.setBgColor(''));
+    expect(m.saveSysSettings).toHaveBeenLastCalledWith({ env: 'test' }, 'globalReadSettings', {
+      handwritingColor: '#1a1a1a',
+      textboxBackgroundColor: '',
+    });
+    act(() => result.current.setBgOpacity(0.35));
+    expect(m.saveSysSettings).toHaveBeenLastCalledWith({ env: 'test' }, 'globalReadSettings', {
+      handwritingColor: '#1a1a1a',
+      textboxBackgroundOpacity: 0.35,
+    });
+  });
 });

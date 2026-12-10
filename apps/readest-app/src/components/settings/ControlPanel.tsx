@@ -598,31 +598,38 @@ const ControlPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterRes
       </BoxedList>
 
       <BoxedList title={_('Pagination')} data-setting-id='settings.control.clickToPaginate'>
-        <SettingsSwitchRow
-          label={appService?.isMobileApp ? _('Tap to Paginate') : _('Click to Paginate')}
-          checked={!isDisableClick}
-          onChange={() => setIsDisableClick(!isDisableClick)}
-        />
-        <SettingsSwitchRow
-          label={_('Swipe to Paginate')}
-          checked={!isDisableSwipe}
-          onChange={() => setIsDisableSwipe(!isDisableSwipe)}
-          data-setting-id='settings.control.swipeToPaginate'
-        />
-        <SettingsSwitchRow
-          label={appService?.isMobileApp ? _('Tap Both Sides') : _('Click Both Sides')}
-          checked={fullscreenClickArea}
-          disabled={isDisableClick}
-          onChange={() => setFullscreenClickArea(!fullscreenClickArea)}
-          data-setting-id='settings.control.clickBothSides'
-        />
-        <SettingsSwitchRow
-          label={appService?.isMobileApp ? _('Swap Tap Sides') : _('Swap Click Sides')}
-          checked={swapClickArea}
-          disabled={isDisableClick || fullscreenClickArea}
-          onChange={() => setSwapClickArea(!swapClickArea)}
-          data-setting-id='settings.control.swapClickSides'
-        />
+        {/* Readest CCL: desktop never turns pages by click or swipe (see
+            app/reader/utils/pageTurnGestures.ts), so these switches would do
+            nothing there. */}
+        {appService?.isMobile !== false && (
+          <>
+            <SettingsSwitchRow
+              label={appService?.isMobileApp ? _('Tap to Paginate') : _('Click to Paginate')}
+              checked={!isDisableClick}
+              onChange={() => setIsDisableClick(!isDisableClick)}
+            />
+            <SettingsSwitchRow
+              label={_('Swipe to Paginate')}
+              checked={!isDisableSwipe}
+              onChange={() => setIsDisableSwipe(!isDisableSwipe)}
+              data-setting-id='settings.control.swipeToPaginate'
+            />
+            <SettingsSwitchRow
+              label={appService?.isMobileApp ? _('Tap Both Sides') : _('Click Both Sides')}
+              checked={fullscreenClickArea}
+              disabled={isDisableClick}
+              onChange={() => setFullscreenClickArea(!fullscreenClickArea)}
+              data-setting-id='settings.control.clickBothSides'
+            />
+            <SettingsSwitchRow
+              label={appService?.isMobileApp ? _('Swap Tap Sides') : _('Swap Click Sides')}
+              checked={swapClickArea}
+              disabled={isDisableClick || fullscreenClickArea}
+              onChange={() => setSwapClickArea(!swapClickArea)}
+              data-setting-id='settings.control.swapClickSides'
+            />
+          </>
+        )}
         <SettingsSwitchRow
           label={appService?.isMobileApp ? _('Disable Double Tap') : _('Disable Double Click')}
           checked={isDisableDoubleClick}

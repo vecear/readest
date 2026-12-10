@@ -20,6 +20,8 @@ import {
   TouchDetail,
 } from './useTouchInterceptor';
 import { hasVerticalPanning } from './usePagination';
+import { getInitializedAppService } from '@/services/environment';
+import { isSwipeTurnDisabled } from '@/app/reader/utils/pageTurnGestures';
 
 const WHEEL_PINCH_SETTLE_MS = 120;
 // WKWebView sends a trackpad pinch as ctrl+wheel with deltaY = -100 times the
@@ -250,7 +252,7 @@ export const useTouchEvent = (bookKey: string) => {
       viewSettings.animated &&
       !viewSettings.scrolled &&
       !viewSettings.isEink &&
-      !viewSettings.disableSwipe
+      !isSwipeTurnDisabled(viewSettings, getInitializedAppService()?.isMobile)
     );
   };
   const isPinchingRef = useRef(false);

@@ -26,6 +26,8 @@ const m = vi.hoisted(() => ({
   selectedStyle: null as { color: string; pt: number } | null,
   boxes: [] as unknown[],
   deselect: vi.fn(),
+  editingId: null as string | null,
+  commit: vi.fn(),
   format: 'PDF',
   withPoints: undefined as boolean | undefined,
   pageWidthPt: null as ((page: number) => number) | null,
@@ -47,10 +49,10 @@ vi.mock('@/app/reader/components/textbox/useTextboxes', () => ({
       boxes: m.boxes,
       selectedId: m.selectedId,
       selectedStyle: m.selectedStyle,
-      editingId: null,
+      editingId: m.editingId,
       editText: '',
       deselect: m.deselect,
-      commit: vi.fn(),
+      commit: m.commit,
       undo: vi.fn(),
       redo: vi.fn(),
       restyle: vi.fn(),
@@ -100,6 +102,8 @@ beforeEach(() => {
   k.stepSize.mockReturnValue(true);
   k.removeSelected.mockReturnValue(true);
   m.deselect.mockClear();
+  m.editingId = null;
+  m.commit.mockClear();
 });
 afterEach(cleanup);
 
@@ -154,5 +158,34 @@ describe('TextboxOverlay keyboard handle', () => {
     el.dispatchEvent(new Event('pointerdown', { bubbles: true }));
     el.remove();
     expect(m.deselect).not.toHaveBeenCalled();
+  });
+
+  it('keeps the selection for a press on the floating style panel', () => {
+    renderOverlay();
+    const el = document.createElement('div');
+    el.setAttribute('data-textbox-panel', '');
+    const swatch = document.createElement('button');
+    el.appendChild(swatch);
+    document.body.appendChild(el);
+    swatch.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    el.remove();
+    expect(m.deselect).not.toHaveBeenCalled();
+  });
+
+  // Escape with the focus left nowhere (a native menu of the floating panel
+  // just closed) reaches the reader's keys, which drop the selection only. The
+  // edit must end with it, or the box stays open with no caret, no panel and
+  // no press that closes it.
+  it('ends an edit whose selection was dropped', () => {
+    m.editingId = 'a';
+    m.selectedId = null;
+    renderOverlay();
+    expect(m.commit).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps an edit while its box stays selected', () => {
+    m.editingId = 'a';
+    renderOverlay();
+    expect(m.commit).not.toHaveBeenCalled();
   });
 });

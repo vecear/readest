@@ -69,12 +69,25 @@ describe('Toast layout', () => {
     );
   });
 
-  it('centers the info toast on the viewport', async () => {
+  // The info toast used to sit in the middle of the viewport, covering the
+  // text being read or annotated. It now shares the top slot below the top
+  // bar, still centered horizontally.
+  it('centers the info toast horizontally below the top bar', async () => {
     const toast = await showToast({ type: 'info', message: 'Copied to clipboard' });
     const box = toast.getBoundingClientRect();
+    const alert = toast.querySelector('.alert') as HTMLElement;
 
     expect(box.left + box.width / 2).toBeCloseTo(window.innerWidth / 2, 0);
-    expect(box.top + box.height / 2).toBeCloseTo(window.innerHeight / 2, 0);
+    expect(alert.getBoundingClientRect().top).toBe(TOP_BAR + TOAST_GAP);
+  });
+
+  // Taps, pen strokes and drags must reach the page under a toast.
+  it('lets pointer events through the toast body', async () => {
+    const toast = await showToast({ type: 'info', message: 'Copied to clipboard' });
+    const box = toast.getBoundingClientRect();
+    const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+
+    expect(hit === null || !toast.contains(hit)).toBe(true);
   });
 
   it('keeps a top toast below the top bar', async () => {

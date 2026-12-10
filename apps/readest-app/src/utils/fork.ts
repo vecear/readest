@@ -53,3 +53,21 @@ export const FORK_HIDE_PURCHASES = true;
  * reads this constant instead, so merging upstream stays a one-line diff.
  */
 export const FORK_UNLOCK_LOCAL_FEATURES = true;
+
+/**
+ * Turn off the official Readest account and Readest Cloud. The app always
+ * behaves as signed out: it never restores a stored session, never sends an
+ * auth request to Supabase or the official servers, and drops any session a
+ * previous build stored on this device (locally only; nothing is signed out
+ * or deleted on the server). Every channel that syncs through the account
+ * (book rows, progress, notes, settings replicas, statistics, vocabulary,
+ * device sessions, cloud storage transfers) stops with it.
+ *
+ * Sign-in, account and Readest Cloud entry points are hidden, and the
+ * official services that need an account and have no local stand-in (the
+ * official DeepL translator, Readest Voice, book sharing, Send to Readest)
+ * are hidden too. Library data and app settings sync through the user's own
+ * file sync backends (Google Drive, WebDAV, ...) instead; see
+ * `services/sync/file/settings.ts`.
+ */
+export const FORK_DISABLE_READEST_ACCOUNT = true;

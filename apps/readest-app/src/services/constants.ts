@@ -52,6 +52,7 @@ import {
   DEFAULT_MARKER_WIDTH,
 } from './handwriting/model';
 import { DEFAULT_TEXTBOX_COLOR, DEFAULT_TEXTBOX_PT } from './textbox/style';
+import { TEXTBOX_BG_OPACITY } from './textbox/background';
 import { DEFAULT_ANNOTATION_TOOLBAR_ITEMS } from '@/utils/annotationToolbar';
 import { DEFAULT_PARAGRAPH_GAP_SEC, DEFAULT_SENTENCE_GAP_SEC } from './tts/gap';
 
@@ -379,6 +380,8 @@ export const DEFAULT_READSETTINGS: ReadSettings = {
   textboxColor: DEFAULT_TEXTBOX_COLOR,
   textboxFontPt: DEFAULT_TEXTBOX_PT,
   textboxBackground: false,
+  textboxBackgroundColor: '',
+  textboxBackgroundOpacity: TEXTBOX_BG_OPACITY,
   highlightStyle: 'highlight',
   highlightStyles: {
     highlight: 'yellow',
@@ -496,6 +499,11 @@ export const DEFAULT_MOBILE_VIEW_SETTINGS: Partial<ViewSettings> = {
   animated: true,
   defaultFont: 'Sans-serif',
   disableDoubleClick: true,
+  // Readest CCL: taps on the page are for notes, so tapping does not turn the
+  // page by default; swiping does. (Desktop turns neither way, see
+  // app/reader/utils/pageTurnGestures.ts.)
+  disableClick: true,
+  disableSwipe: false,
   spreadMode: 'none',
 };
 

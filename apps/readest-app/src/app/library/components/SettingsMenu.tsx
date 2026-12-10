@@ -25,7 +25,7 @@ import { useCloudSyncStatus } from '@/hooks/useCloudSyncStatus';
 import { useResponsiveSize } from '@/hooks/useResponsiveSize';
 import { useTransferQueue } from '@/hooks/useTransferQueue';
 import { navigateToLogin, navigateToProfile } from '@/utils/nav';
-import { FORK_HIDE_PURCHASES } from '@/utils/fork';
+import { FORK_DISABLE_READEST_ACCOUNT, FORK_HIDE_PURCHASES } from '@/utils/fork';
 import { canToggleFullScreen, tauriHandleSetAlwaysOnTop, toggleFullScreen } from '@/utils/window';
 import { setAboutDialogVisible } from '@/components/AboutWindow';
 import { setMigrateDataDirDialogVisible } from '@/app/library/components/MigrateDataWindow';
@@ -306,7 +306,23 @@ const SettingsMenu: React.FC<SettingsMenuProps> = ({ onPullLibrary, setIsDropdow
       )}
       onCancel={() => setIsDropdownOpen?.(false)}
     >
-      {user ? (
+      {FORK_DISABLE_READEST_ACCOUNT ? (
+        // No account row: the library sync row stands alone, for the file
+        // sync backends that are the only providers in this build.
+        fileBackendCount > 0 && (
+          <MenuItem
+            label={syncStatus.label}
+            Icon={syncStatus.failed ? MdSyncProblem : MdSync}
+            iconClassName={syncStatus.syncing ? 'animate-reverse-spin' : ''}
+            onClick={handleSyncLibrary}
+            description={
+              fileBackendCount > 1
+                ? _('Library sync via {{count}} providers', { count: fileBackendCount })
+                : _('Library sync via {{provider}}', { provider: firstProviderName })
+            }
+          />
+        )
+      ) : user ? (
         <MenuItem
           label={
             userDisplayName
