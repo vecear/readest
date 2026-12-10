@@ -161,7 +161,7 @@ const PageTurnerSettings: React.FC<PageTurnerSettingsProps> = ({ bookKey, onRegi
           )}
           <button
             type='button'
-            className='text-base-content/70 hover:text-base-content py-1 text-end text-[0.85em] focus:outline-hidden'
+            className='settings-hit text-base-content/70 hover:text-base-content py-1 text-end text-[0.85em] focus:outline-hidden'
             disabled={!config.enabled}
             aria-pressed={isListening}
             aria-label={`${label}: ${isListening ? _('Listening…') : _('Set key')}`}

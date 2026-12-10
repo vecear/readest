@@ -33,7 +33,7 @@ const LEARN_TIMEOUT_MS = 15000;
 const ROW_ACTION_CLASS =
   'touch-target hover:bg-base-200/60 focus-visible:bg-base-200/60 flex h-8 min-h-8 w-8 shrink-0 items-center justify-center rounded-md transition-colors duration-150 focus-visible:outline-none not-eink:sm:opacity-0 not-eink:sm:group-hover:opacity-100 not-eink:sm:group-focus-within:opacity-100';
 const KEY_REMOVE_CLASS =
-  'hover:bg-base-200/60 focus-visible:bg-base-200/60 flex h-full w-6 shrink-0 items-center justify-center rounded-e-md transition-colors duration-150 focus-visible:outline-none not-eink:sm:hidden not-eink:sm:group-hover/key:flex not-eink:sm:group-focus-within/key:flex';
+  'hover:bg-base-200/60 focus-visible:bg-base-200/60 pointer-coarse:w-10 flex h-full w-6 shrink-0 items-center justify-center rounded-e-md transition-colors duration-150 focus-visible:outline-none not-eink:sm:hidden not-eink:sm:group-hover/key:flex not-eink:sm:group-focus-within/key:flex';
 
 // `replacing` is the binding being re-recorded; null adds a new one.
 type Recording = {
@@ -336,11 +336,11 @@ const KeyboardShortcutsSettings: React.FC<KeyboardShortcutsSettingsProps> = ({
                         return (
                           <span
                             key={key}
-                            className='group/key border-base-300 eink-bordered flex h-7 shrink-0 items-center rounded-md border'
+                            className='group/key border-base-300 eink-bordered pointer-coarse:h-10 flex h-7 shrink-0 items-center rounded-md border'
                           >
                             <button
                               type='button'
-                              className='hover:bg-base-200/60 focus-visible:bg-base-200/60 h-full rounded-md px-2 text-[0.8em] transition-colors duration-150 focus-visible:outline-none'
+                              className='hover:bg-base-200/60 focus-visible:bg-base-200/60 pointer-coarse:min-w-10 h-full rounded-md px-2 text-[0.8em] transition-colors duration-150 focus-visible:outline-none'
                               aria-label={`${_(entry.description)}: ${label}`}
                               title={label}
                               onClick={() => setListening({ action, replacing: key })}
@@ -369,7 +369,7 @@ const KeyboardShortcutsSettings: React.FC<KeyboardShortcutsSettingsProps> = ({
                       {keys.length === 0 && !isListening && (
                         <button
                           type='button'
-                          className='hover:bg-base-200/60 focus-visible:bg-base-200/60 min-h-8 rounded-md px-2 text-end text-[0.8em] transition-colors duration-150 focus-visible:outline-none'
+                          className='hover:bg-base-200/60 focus-visible:bg-base-200/60 pointer-coarse:min-h-10 min-h-8 rounded-md px-2 text-end text-[0.8em] transition-colors duration-150 focus-visible:outline-none'
                           aria-label={`${_(entry.description)}: ${_('Set key')}`}
                           onClick={() => setListening({ action, replacing: null })}
                         >

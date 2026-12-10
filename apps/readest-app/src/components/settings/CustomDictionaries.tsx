@@ -220,18 +220,21 @@ const SortableRow: React.FC<SortableRowProps> = ({
           of trailing the truncated name at a ragged x position. */}
       {row.badge && <span className='badge badge-sm badge-ghost shrink-0'>{row.badge}</span>}
 
-      <input
-        type='checkbox'
-        className={clsx(
-          'toggle toggle-sm shrink-0',
-          lockedBySystem && 'cursor-not-allowed opacity-60',
-        )}
-        checked={enabled}
-        onChange={() => onToggle(row.id, !enabled)}
-        disabled={row.disabled || lockedBySystem}
-        aria-label={enabled ? _('Disable') : _('Enable')}
-        title={lockedBySystem ? _('Disable System Dictionary first to change this.') : undefined}
-      />
+      {/* The label only widens the touch hit area (`settings-hit`). */}
+      <label className='settings-hit flex shrink-0 items-center'>
+        <input
+          type='checkbox'
+          className={clsx(
+            'toggle toggle-sm shrink-0',
+            lockedBySystem && 'cursor-not-allowed opacity-60',
+          )}
+          checked={enabled}
+          onChange={() => onToggle(row.id, !enabled)}
+          disabled={row.disabled || lockedBySystem}
+          aria-label={enabled ? _('Disable') : _('Enable')}
+          title={lockedBySystem ? _('Disable System Dictionary first to change this.') : undefined}
+        />
+      </label>
 
       {/* Edit pencil — parity with the trailing delete X, but for the
           rename / re-template flow. Visible only in edit mode for rows

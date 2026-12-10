@@ -244,7 +244,7 @@ const VoiceList: React.FC<VoiceListProps> = ({
               aria-checked={effectiveGender === value}
               onClick={() => setGender(value)}
               className={clsx(
-                'flex h-9 items-center justify-center rounded-full px-4 text-[0.85em] font-medium transition-colors',
+                'settings-hit flex h-9 items-center justify-center rounded-full px-4 text-[0.85em] font-medium transition-colors',
                 'focus-visible:ring-base-content/15 focus-visible:outline-hidden focus-visible:ring-2',
                 effectiveGender === value
                   ? 'bg-base-300 text-base-content eink-inverted shadow-xs'

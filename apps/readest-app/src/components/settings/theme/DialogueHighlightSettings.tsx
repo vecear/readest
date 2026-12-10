@@ -80,7 +80,7 @@ const DialogueHighlightSettings: React.FC<DialogueHighlightSettingsProps> = ({
                   aria-checked={active}
                   onClick={() => onCustomBackgroundToggle(value)}
                   className={clsx(
-                    'flex h-9 items-center justify-center rounded-full px-3 text-[0.85em] font-medium transition-colors',
+                    'flex h-9 items-center justify-center rounded-full px-3 text-[0.85em] font-medium transition-colors pointer-coarse:h-10',
                     'focus-visible:ring-base-content/15 focus-visible:outline-hidden focus-visible:ring-2',
                     active
                       ? 'bg-base-300 text-base-content eink-inverted shadow-xs'

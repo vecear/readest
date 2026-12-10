@@ -715,7 +715,7 @@ export function CatalogManager({ inSubPage = false }: CatalogManagerProps = {}) 
           <SectionTitle>{_('My Catalogs')}</SectionTitle>
           <button
             onClick={() => setShowAddDialog(true)}
-            className='eink-bordered border-base-200 hover:border-base-300 hover:bg-base-200/60 focus-visible:ring-base-content/15 inline-flex h-8 items-center gap-1.5 rounded-lg border px-3 text-sm font-medium transition-colors duration-150 focus-visible:outline-hidden focus-visible:ring-2'
+            className='settings-hit eink-bordered border-base-200 hover:border-base-300 hover:bg-base-200/60 focus-visible:ring-base-content/15 inline-flex h-8 items-center gap-1.5 rounded-lg border px-3 text-sm font-medium transition-colors duration-150 focus-visible:outline-hidden focus-visible:ring-2'
           >
             <IoAdd className='h-4 w-4' />
             {_('Add Catalog')}
@@ -776,7 +776,7 @@ export function CatalogManager({ inSubPage = false }: CatalogManagerProps = {}) 
                   <button
                     type='button'
                     onClick={() => handleOpenCatalog(catalog)}
-                    className='flex w-full min-w-0 items-center gap-1.5 rounded-xs text-start text-sm font-semibold transition-colors duration-150 hover:underline focus-visible:underline focus-visible:outline-hidden'
+                    className='settings-hit flex w-full min-w-0 items-center gap-1.5 rounded-xs text-start text-sm font-semibold transition-colors duration-150 hover:underline focus-visible:underline focus-visible:outline-hidden'
                   >
                     {catalog.icon && <span className='shrink-0'>{catalog.icon}</span>}
                     <span className='truncate' dir='auto'>
@@ -792,14 +792,14 @@ export function CatalogManager({ inSubPage = false }: CatalogManagerProps = {}) 
                 <div className='border-base-200 mt-auto flex items-center justify-end gap-1 border-t pt-3'>
                   <button
                     onClick={() => handleAddPopularCatalog(catalog)}
-                    className='hover:bg-base-200 focus-visible:ring-base-content/15 inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium transition-colors duration-150 focus-visible:outline-hidden focus-visible:ring-2'
+                    className='settings-hit hover:bg-base-200 focus-visible:ring-base-content/15 inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium transition-colors duration-150 focus-visible:outline-hidden focus-visible:ring-2'
                   >
                     <IoAdd className='h-4 w-4' />
                     {_('Add')}
                   </button>
                   <button
                     onClick={() => handleOpenCatalog(catalog)}
-                    className='hover:bg-base-200 focus-visible:ring-base-content/15 inline-flex items-center gap-0.5 rounded-md px-2 py-1 text-xs font-medium transition-colors duration-150 focus-visible:outline-hidden focus-visible:ring-2'
+                    className='settings-hit hover:bg-base-200 focus-visible:ring-base-content/15 inline-flex items-center gap-0.5 rounded-md px-2 py-1 text-xs font-medium transition-colors duration-150 focus-visible:outline-hidden focus-visible:ring-2'
                   >
                     {_('Browse')}
                     <MdChevronRight className='h-4 w-4 rtl:-scale-x-100' />

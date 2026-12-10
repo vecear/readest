@@ -104,7 +104,7 @@ const EditableLabel: React.FC<{
         type='button'
         onClick={() => setEditing(true)}
         className={clsx(
-          'hover:text-base-content max-w-full truncate text-xs hover:underline',
+          'hover:text-base-content pointer-coarse:min-h-10 pointer-coarse:min-w-10 max-w-full truncate text-xs hover:underline',
           value ? 'text-base-content/75' : 'text-base-content/40',
         )}
         title={value || placeholder}

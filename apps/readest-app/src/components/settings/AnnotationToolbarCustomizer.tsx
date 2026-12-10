@@ -98,9 +98,9 @@ const ToolChip: React.FC<ToolChipProps> = ({ id, label, variant, onActivate }) =
           ? // Mirror the live toolbar's AnnotationToolButton: icon-only 32×32.
             // A separator keeps the same box, the 32px hit target DESIGN.md
             // asks for, though it draws only a line.
-            'h-8 min-h-8 w-8 justify-center rounded-md p-0 not-eink:hover:bg-base-200 eink:hover:border'
+            'pointer-coarse:size-10 h-8 min-h-8 w-8 justify-center rounded-md p-0 not-eink:hover:bg-base-200 eink:hover:border'
           : // Available tools are labeled so they're identifiable off the bar.
-            'eink-bordered border-base-300 bg-base-100 gap-1.5 rounded-md border px-2.5 py-1.5 text-sm',
+            'eink-bordered border-base-300 bg-base-100 pointer-coarse:min-h-10 gap-1.5 rounded-md border px-2.5 py-1.5 text-sm',
         isDragging && 'shadow-lg',
       )}
       aria-label={label}
@@ -352,7 +352,7 @@ const AnnotationToolbarCustomizer: React.FC<AnnotationToolbarCustomizerProps> = 
         )}
         onBack={onBack}
         rightSlot={
-          <div className='flex shrink-0 items-center gap-1'>
+          <div className='ms-auto flex shrink-0 items-center gap-1'>
             <button
               type='button'
               className='btn btn-ghost btn-xs'

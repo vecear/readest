@@ -203,7 +203,7 @@ const CustomFonts: React.FC<CustomFontsProps> = ({ bookKey, onBack }) => {
         <div className='breadcrumbs py-1'>
           <ul>
             <li>
-              <button className='font-semibold' onClick={onBack}>
+              <button className='settings-hit font-semibold' onClick={onBack}>
                 {_('Font')}
               </button>
             </li>

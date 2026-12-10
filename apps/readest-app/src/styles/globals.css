@@ -599,38 +599,140 @@
   }
 
   /* Settings dialog only (other dialogs keep the .settings-content
-     defaults above): larger box on desktop / unfolded foldables, 16px body
-     text everywhere, and secondary text (section titles, row descriptions,
-     `text-[0.8em]`) nudged up so it stays >= 14px. */
+     defaults above). `--su` is the dialog's own "rem": it grows with the
+     window (16px on a laptop, ~18px at 1920x1080, 22px cap on 4K) and is
+     17-18px on touch screens. Tailwind's spacing / text scale and daisyUI's
+     control sizes are re-based on it inside the dialog only, so row heights,
+     +/- buttons, toggles, icons and padding grow with the text instead of
+     staying at the app-wide rem. The <html> rem itself is untouched. */
   .settings-content.settings-dialog {
-    font-size: 16px;
+    --su: clamp(16px, min(0.42vw + 10px, 0.75vh + 10px), 22px);
+    --spacing: calc(var(--su) * 0.25);
+    --size-field: calc(var(--su) * 0.25);
+    --size-selector: calc(var(--su) * 0.25);
+    /* text-xs is nudged up (0.75 -> 0.8125) so secondary text stays >= 14px
+       on touch screens. */
+    --text-xs: calc(var(--su) * 0.8125);
+    --text-sm: calc(var(--su) * 0.875);
+    --text-base: var(--su);
+    --text-lg: calc(var(--su) * 1.125);
+    font-size: var(--su);
+  }
+
+  @media (pointer: coarse) {
+    .settings-content.settings-dialog {
+      --su: clamp(17px, 0.25vw + 16.5px, 20px);
+    }
   }
 
   .settings-dialog .text-\[0\.8em\] {
     font-size: 0.875em;
   }
 
-  /* Same breakpoint Dialog.tsx uses for its centered (non-sheet) layout:
-     narrower or shorter screens get the bottom sheet, whose height is set
-     inline and must stay untouched. */
+  .settings-dialog .btn {
+    --fontsize: calc(var(--su) * 0.875);
+  }
+
+  .settings-dialog .btn-xs {
+    --fontsize: calc(var(--su) * 0.75);
+  }
+
+  /* Row statuses / descriptions under a label wrap to a second line instead
+     of being cut after a few words now that the text is larger. */
+  .settings-dialog .truncate.text-\[0\.85em\] {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    white-space: normal;
+  }
+
+  /* The app-wide toggle widths below are in rem; keep the 2:1 shape. */
+  .settings-dialog .toggle {
+    width: calc(var(--su) * 3);
+  }
+
+  .settings-dialog .toggle-sm {
+    width: calc(var(--su) * 2);
+  }
+
+  .settings-dialog .toggle-xs {
+    width: calc(var(--su) * 1.5);
+  }
+
+  /* Same breakpoint Dialog.tsx uses for its centered (non-sheet) layout;
+     narrower or shorter screens get the bottom sheet, sized inline. */
   @media (min-width: 640px) and (min-height: 640px) {
     .modal-box.settings-dialog {
-      width: min(920px, 92vw);
+      width: min(92vw, clamp(720px, 62vw, 1400px));
       max-width: 92vw;
-      height: min(820px, 88vh);
+      height: min(90vh, clamp(560px, 86vh, 1200px));
     }
   }
 
-  /* Touch screens: lift the small round buttons (+/-, tab strip, header
-     controls) to a 40px hit target. */
+  /* Unfolded foldables / tablets: use the screen rather than a fixed box. */
+  @media (min-width: 640px) and (min-height: 640px) and (pointer: coarse) {
+    .modal-box.settings-dialog {
+      width: 92vw;
+      height: 90vh;
+    }
+  }
+
+  /* Touch screens: every control in the dialog gets a hit area of at least
+     2.5 * --su (>= 42px). Fields and small buttons simply grow; controls whose
+     look should stay (color swatches, chevrons, wrapped toggles/checkboxes)
+     opt in with `.settings-hit`, an invisible centered hit area. */
   @media (pointer: coarse) {
-    .settings-dialog .btn-sm {
-      --size: 2.5rem;
+    .settings-dialog .btn-sm,
+    .settings-dialog .btn-xs,
+    .settings-dialog .input,
+    .settings-dialog .select {
+      --size: calc(var(--su) * 2.5);
+    }
+
+    .settings-dialog .select {
+      height: calc(var(--su) * 2.5);
     }
 
     .settings-dialog .dialog-header .btn {
-      min-width: 2.5rem;
-      min-height: 2.5rem;
+      min-width: calc(var(--su) * 2.5);
+      min-height: calc(var(--su) * 2.5);
+    }
+
+    .settings-dialog label:has(.toggle, .checkbox):not(.settings-hit) {
+      min-height: calc(var(--su) * 2.5);
+    }
+
+    /* The slider keeps its look; a transparent border makes the strip taller
+       (padding would not do: the filled part is clipped at the padding box). */
+    .settings-dialog .range {
+      box-sizing: content-box;
+      border-block: calc((var(--su) * 2.5 - var(--range-thumb-size)) / 2) solid transparent;
+    }
+
+    /* Inline text links: vertical padding on an inline box grows the tap
+       area without moving the surrounding lines. */
+    .settings-dialog a.link {
+      padding-block: calc(var(--su) * 1.25 - 0.6em);
+    }
+
+    .settings-dialog summary:not(.dialog-header *) {
+      min-height: calc(var(--su) * 2.5);
+    }
+
+    /* An already absolute control (the show-password eye) is its own
+       containing block. */
+    .settings-dialog .settings-hit:not(.absolute) {
+      position: relative;
+    }
+
+    .settings-dialog .settings-hit::after {
+      content: '';
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: max(100%, calc(var(--su) * 2.5));
+      height: max(100%, calc(var(--su) * 2.5));
+      transform: translate(-50%, -50%);
     }
   }
 

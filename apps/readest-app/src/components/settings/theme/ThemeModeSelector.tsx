@@ -122,7 +122,7 @@ const ThemeModeSelector: React.FC<ThemeModeSelectorProps> = ({
               title={title}
               onClick={onClick}
               className={clsx(
-                'flex h-9 min-w-[2.75rem] items-center justify-center rounded-full px-3 text-lg transition-colors',
+                'flex h-9 min-w-[2.75rem] items-center justify-center rounded-full px-3 text-lg transition-colors pointer-coarse:h-10',
                 'focus-visible:ring-base-content/15 focus-visible:outline-hidden focus-visible:ring-2',
                 // e-ink: mark the active segment with a solid `eink-inverted`
                 // fill (base-content bg, base-100 icon) instead of a border —

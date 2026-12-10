@@ -258,7 +258,7 @@ const S3Form: React.FC = () => {
             type='button'
             onClick={() => setShowSecret((v) => !v)}
             className={clsx(
-              'absolute end-2 top-1/2 -translate-y-1/2',
+              'settings-hit absolute end-2 top-1/2 -translate-y-1/2',
               'flex h-8 w-8 items-center justify-center rounded-sm',
               'text-base-content/60 hover:text-base-content',
               'hover:bg-base-200/60 transition-colors duration-150',

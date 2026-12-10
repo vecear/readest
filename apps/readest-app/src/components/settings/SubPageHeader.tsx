@@ -48,7 +48,8 @@ const SubPageHeader: React.FC<SubPageHeaderProps> = ({
 
   return (
     <div className={clsx(description ? 'mb-6' : 'mb-4', 'px-4')}>
-      <div className='mb-1.5 flex w-full items-center justify-between gap-2'>
+      <div className='mb-1.5 flex w-full flex-wrap items-center justify-between gap-2'>
+        {/* A right slot that no longer fits wraps to its own line first. */}
         {/* On a narrow row only the parent shrinks, on one line, so the page
             you're on keeps its full name. That name is cut only when it would
             leave the parent less than a 1.5em stub ("S…") beside the chevron and

@@ -162,7 +162,7 @@ const TTSVoicesPage: React.FC<TTSVoicesPageProps> = ({
         </SettingsRow>
       </BoxedList>
       <div className='flex flex-col gap-4'>
-        <div className='eink-bordered bg-base-100 focus-within:ring-base-content/15 eink:focus-within:ring-base-content flex h-9 w-full items-center rounded-lg focus-within:ring-2'>
+        <div className='eink-bordered bg-base-100 focus-within:ring-base-content/15 eink:focus-within:ring-base-content pointer-coarse:h-10 flex h-9 w-full items-center rounded-lg focus-within:ring-2'>
           <MdSearch className='text-base-content/50 ms-3 h-4 w-4 shrink-0' />
           <input
             type='text'
@@ -173,7 +173,7 @@ const TTSVoicesPage: React.FC<TTSVoicesPageProps> = ({
             onKeyDown={(event) => event.stopPropagation()}
             placeholder={_('Filter voices')}
             aria-label={_('Filter voices')}
-            className='settings-content min-w-0 flex-1 bg-transparent px-2 focus:outline-hidden'
+            className='settings-content min-w-0 flex-1 self-stretch bg-transparent px-2 focus:outline-hidden'
           />
           {query && (
             <button

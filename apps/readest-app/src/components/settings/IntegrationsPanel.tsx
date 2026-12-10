@@ -1016,7 +1016,7 @@ const CloudProviderRow: React.FC<CloudProviderRowProps> = ({
   badge,
 }) => {
   return (
-    <div className='group flex w-full items-center gap-3 px-4 py-3'>
+    <div className='group pointer-coarse:gap-5 flex w-full items-center gap-3 px-4 py-3'>
       <button
         type='button'
         onClick={onOpen}
@@ -1041,21 +1041,24 @@ const CloudProviderRow: React.FC<CloudProviderRowProps> = ({
         </div>
       </button>
       {badge && <span className='badge badge-sm badge-ghost shrink-0'>{badge}</span>}
-      <input
-        type='checkbox'
-        className='checkbox checkbox-sm shrink-0'
-        checked={checked}
-        disabled={!canToggle}
-        onChange={(e) => onToggle(e.target.checked)}
-        aria-label={toggleLabel}
-        title={toggleLabel}
-      />
+      {/* The label only widens the touch hit area (`settings-hit`). */}
+      <label className='settings-hit flex shrink-0 items-center'>
+        <input
+          type='checkbox'
+          className='checkbox checkbox-sm shrink-0'
+          checked={checked}
+          disabled={!canToggle}
+          onChange={(e) => onToggle(e.target.checked)}
+          aria-label={toggleLabel}
+          title={toggleLabel}
+        />
+      </label>
       <button
         type='button'
         onClick={onOpen}
         aria-label={title}
         className={clsx(
-          'text-base-content/50 hover:text-base-content/80 shrink-0 rounded-sm',
+          'settings-hit text-base-content/50 hover:text-base-content/80 shrink-0 rounded-sm',
           'focus-visible:ring-base-content/15 focus-visible:outline-hidden focus-visible:ring-2',
         )}
       >

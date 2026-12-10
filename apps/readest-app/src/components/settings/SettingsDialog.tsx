@@ -509,7 +509,9 @@ const SettingsDialog: React.FC<{ bookKey: string }> = ({ bookKey }) => {
         'settings-dialog sm:min-w-[520px] overflow-hidden not-eink:bg-base-200',
         appService?.isMobile && 'sm:max-w-[90%] sm:w-3/4',
       )}
-      snapHeight={appService?.isMobile ? 0.7 : undefined}
+      // Nearly full height on phones: the sheet still rests below the status
+      // bar with its handle in view, so pulling it down closes it as before.
+      snapHeight={appService?.isMobile ? 0.92 : undefined}
       // Settings panels can be tall (Layout / Color especially); native
       // scrollbars vanish on Android/iOS webviews, so use OverlayScrollbars
       // to keep a visible, theme-aware track on every platform.

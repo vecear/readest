@@ -549,13 +549,13 @@ const LayoutPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterRese
 
   return (
     <div className='my-4 w-full space-y-6'>
-      <div
+      <label
         data-setting-id='settings.layout.overrideBookLayout'
-        className='flex items-center justify-between px-4'
+        className='flex cursor-pointer items-center justify-between px-4'
       >
         <SettingLabel>{_('Override Book Layout')}</SettingLabel>
         <Toggle checked={overrideLayout} onChange={() => setOverrideLayout(!overrideLayout)} />
-      </div>
+      </label>
       {mightBeRTLBook && (
         <div
           data-setting-id='settings.layout.writingMode'
