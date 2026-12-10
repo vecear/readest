@@ -5,7 +5,11 @@ import useShortcuts from '@/hooks/useShortcuts';
 import { useTranslation } from '@/hooks/useTranslation';
 import { exportAnnotatedPdf } from '@/services/pdfExport/exportBook';
 import { useBookDataStore } from '@/store/bookDataStore';
-import { createAnnotationKeyHandlers, type AnnotationKeyContext } from './annotationKeys';
+import {
+  createAnnotationKeyHandlers,
+  createTextModeKeyGuard,
+  type AnnotationKeyContext,
+} from './annotationKeys';
 
 /** Everything but the export, which this hook does itself. */
 export type AnnotationShortcutContext = Omit<AnnotationKeyContext, 'exportPdf'>;
@@ -40,15 +44,16 @@ export function useAnnotationShortcuts(bookKey: string, context: AnnotationShort
   const ref = useRef<AnnotationKeyContext>({ ...context, exportPdf });
   ref.current = { ...context, exportPdf };
 
-  const handlers = useMemo(
-    () =>
-      createAnnotationKeyHandlers(
-        new Proxy({} as AnnotationKeyContext, {
-          get: (_target, prop) => ref.current[prop as keyof AnnotationKeyContext],
-        }),
-      ),
-    [],
-  );
+  const { handlers, guard } = useMemo(() => {
+    const live = new Proxy({} as AnnotationKeyContext, {
+      get: (_target, prop) => ref.current[prop as keyof AnnotationKeyContext],
+    });
+    return { handlers: createAnnotationKeyHandlers(live), guard: createTextModeKeyGuard(live) };
+  }, []);
 
-  useShortcuts(handlers, [], { capture: true, iframeChannel: 'iframe-page-turn-keydown' });
+  useShortcuts(handlers, [], {
+    capture: true,
+    iframeChannel: 'iframe-page-turn-keydown',
+    onUnhandledKey: guard,
+  });
 }

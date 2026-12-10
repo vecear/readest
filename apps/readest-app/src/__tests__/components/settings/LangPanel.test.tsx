@@ -214,7 +214,9 @@ describe('LangPanel — Custom Translators premium gate', () => {
     expect(screen.queryByText('Add Translator')).toBeNull();
   });
 
-  it('personal fork: a free user sees no Premium badge and no route to the plans page', () => {
+  // The fork used to show a disabled row that did nothing when clicked; it now
+  // hides the row for readers who are not entitled to it.
+  it('personal fork: a free user does not see the row at all', () => {
     fork.hidePurchases = true;
     try {
       state.token = sessionToken({ plan: 'free' });
@@ -222,11 +224,24 @@ describe('LangPanel — Custom Translators premium gate', () => {
 
       render(<LangPanel bookKey='book-1' onRegisterReset={vi.fn()} />);
 
-      const row = getCustomTranslatorsRow();
-      expect(row.textContent).not.toContain('Premium');
-      expect((row as HTMLButtonElement).disabled).toBe(true);
-      fireEvent.click(row);
+      expect(screen.queryByText('Custom Translators')).toBeNull();
       expect(state.push).not.toHaveBeenCalled();
+    } finally {
+      fork.hidePurchases = false;
+    }
+  });
+
+  it('personal fork: a subscriber still sees and opens the row', () => {
+    fork.hidePurchases = true;
+    try {
+      state.token = sessionToken({ plan: 'plus' });
+      state.user = { id: 'u' };
+
+      render(<LangPanel bookKey='book-1' onRegisterReset={vi.fn()} />);
+
+      expect(getCustomTranslatorsRow().disabled).toBe(false);
+      fireEvent.click(getCustomTranslatorsRow());
+      expect(screen.getByText('Add Translator')).toBeTruthy();
     } finally {
       fork.hidePurchases = false;
     }

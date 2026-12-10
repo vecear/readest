@@ -55,8 +55,8 @@ export const KeyboardShortcutsHelp = () => {
         <div className='divide-base-200 divide-y'>
           {section.items.map((item) => (
             <div key={item.description} className='flex items-center justify-between gap-4 py-1.5'>
-              <span className='text-base-content text-sm'>{_(item.description)}</span>
-              <div className='flex shrink-0 gap-1'>
+              <span className='text-base-content min-w-0 text-sm'>{_(item.description)}</span>
+              <div className='flex max-w-[60%] shrink-0 flex-wrap justify-end gap-1'>
                 {item.keys.map((key) => (
                   <kbd
                     key={key}

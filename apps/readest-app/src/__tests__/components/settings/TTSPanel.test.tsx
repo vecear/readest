@@ -333,18 +333,32 @@ describe('TTSPanel custom TTS services premium gate', () => {
     expect(screen.queryByText('Add TTS Service')).toBeNull();
   });
 
-  it('personal fork: a free user sees no Premium badge and no route to the plans page', () => {
+  // The fork used to show a disabled row that did nothing when clicked; it now
+  // hides the row for readers who are not entitled to it.
+  it('personal fork: a free user does not see the row at all', () => {
     fork.hidePurchases = true;
     try {
       state.token = sessionToken({ plan: 'free' });
       state.user = { id: 'u' };
       render(<TTSPanel bookKey='book-1' onRegisterReset={vi.fn()} />);
 
-      const row = getCustomServicesRow();
-      expect(row.textContent).not.toContain('Premium');
-      expect((row as HTMLButtonElement).disabled).toBe(true);
-      fireEvent.click(row);
+      expect(screen.queryByText('Custom TTS Services')).toBeNull();
       expect(state.push).not.toHaveBeenCalled();
+    } finally {
+      fork.hidePurchases = false;
+    }
+  });
+
+  it('personal fork: an entitled reader still sees and opens the row', () => {
+    fork.hidePurchases = true;
+    try {
+      state.token = sessionToken({ plan: 'free', customization_purchased: true });
+      state.user = { id: 'u' };
+      render(<TTSPanel bookKey='book-1' onRegisterReset={vi.fn()} />);
+
+      expect(getCustomServicesRow().disabled).toBe(false);
+      fireEvent.click(getCustomServicesRow());
+      expect(screen.getByText('Add TTS Service')).toBeTruthy();
     } finally {
       fork.hidePurchases = false;
     }

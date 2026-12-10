@@ -69,8 +69,13 @@ vi.mock('@/store/bookDataStore', () => ({
   })),
 }));
 
+// Fills in {{params}} so summaries built from several values can be asserted;
+// keys without params come back unchanged.
 vi.mock('@/hooks/useTranslation', () => ({
-  useTranslation: () => (key: string) => key,
+  useTranslation: () => (key: string, params?: Record<string, string | number>) =>
+    key.replace(/\{\{(\w+)\}\}/g, (m: string, name: string) =>
+      params?.[name] !== undefined ? String(params[name]) : m,
+    ),
 }));
 
 vi.mock('@/hooks/useResponsiveSize', () => ({
@@ -128,6 +133,103 @@ describe('BooknoteItem', () => {
     expect(
       badge.compareDocumentPosition(firstText) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
+  });
+
+  it('summarizes a drawing by its tools and stroke count, with a dot per color', () => {
+    renderItem(
+      makeItem({
+        type: 'ink',
+        style: undefined,
+        color: undefined,
+        text: '',
+        ink: [
+          {
+            id: 's1',
+            color: '#1a1a1a',
+            width: 0.006,
+            points: [
+              [0, 0],
+              [0.1, 0.1],
+              [0.2, 0.1],
+            ],
+          },
+          {
+            id: 's2',
+            color: '#1f6feb',
+            width: 0.006,
+            points: [
+              [0, 0],
+              [0.3, 0.3],
+            ],
+          },
+          {
+            id: 's3',
+            color: '#facc15',
+            width: 0.03,
+            tool: 'marker',
+            points: [
+              [0, 0],
+              [0.5, 0],
+            ],
+          },
+          {
+            id: 's4',
+            color: '#1a1a1a',
+            width: 0.006,
+            points: [
+              [0, 0.5],
+              [0.4, 0.5],
+            ],
+          },
+        ],
+      }),
+    );
+    expect(screen.getByText('Pen / Marker / Line · 4 stroke(s)')).toBeTruthy();
+    const dots = document.querySelectorAll('[data-testid="ink-color-dot"]');
+    expect(Array.from(dots).map((d) => (d as HTMLElement).style.backgroundColor)).toEqual([
+      'rgb(26, 26, 26)',
+      'rgb(31, 111, 235)',
+      'rgb(250, 204, 21)',
+    ]);
+  });
+
+  it('calls a drawing of only two-point pen strokes a line', () => {
+    renderItem(
+      makeItem({
+        type: 'ink',
+        style: undefined,
+        color: undefined,
+        text: '',
+        ink: [
+          {
+            id: 's1',
+            color: '#c2410c',
+            width: 0.006,
+            points: [
+              [0, 0],
+              [0.4, 0.5],
+            ],
+          },
+        ],
+      }),
+    );
+    expect(screen.getByText('Line · 1 stroke(s)')).toBeTruthy();
+  });
+
+  it('offers no Copy action on a drawing, which has no text to copy', () => {
+    renderItem(makeItem({ type: 'ink', style: undefined, color: undefined, text: '', ink: [] }));
+    expect(screen.queryByRole('button', { name: 'Copy' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Delete' })).toBeTruthy();
+    // A drawing without strokes still reads as a drawing.
+    expect(screen.getByText('Drawing', { selector: '.booknote-text' })).toBeTruthy();
+  });
+
+  it('tints the Text Box icon with the text color of the box', () => {
+    renderItem(
+      makeItem({ type: 'textbox', style: undefined, color: '#1f6feb', text: '', note: 'typed' }),
+    );
+    const badge = screen.getByRole('img', { name: 'Text Box' });
+    expect(badge.style.color).toBe('rgb(31, 111, 235)');
   });
 
   it('refreshes the relative time every minute without remounting the item', () => {

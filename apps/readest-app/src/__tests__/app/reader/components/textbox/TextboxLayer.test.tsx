@@ -166,11 +166,14 @@ describe('TextboxLayer', () => {
 
   it('opens a box for editing when tapped, and deletes it from its button', () => {
     const p = props({ active: true });
-    render(<TextboxLayer {...p} />);
+    const { rerender } = render(<TextboxLayer {...p} />);
+    // Only the selected or edited box offers a delete button (U09), not every box.
+    expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();
     fireEvent.pointerDown(boxEl('a'), { clientX: 260, clientY: 460 });
     fireEvent.pointerUp(window, { clientX: 260, clientY: 460 });
     expect(p.onEdit).toHaveBeenCalledWith('a');
     expect(p.onCreate).not.toHaveBeenCalled();
+    rerender(<TextboxLayer {...p} selectedId='a' />);
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
     expect(p.onDelete).toHaveBeenCalledWith('a');
   });
@@ -186,5 +189,50 @@ describe('TextboxLayer', () => {
     expect(id).toBe('a');
     expect(x).toBeCloseTo(0.25 + 60 / 600);
     expect(y).toBeCloseTo(0.5 + 80 / 800);
+  });
+});
+
+describe('TextboxLayer backing (box.bg)', () => {
+  const withBg = (id: string) => ({ ...box(id), box: { ...box(id).box, bg: true as const } });
+
+  it('draws a box without bg on a transparent ground, as before', () => {
+    render(<TextboxLayer {...props()} />);
+    expect(boxEl('a').style.backgroundColor).toBe('');
+    expect(boxEl('a').style.boxShadow).toBe('');
+  });
+
+  it('draws a box with bg on the page color, a little see-through, padded by a shadow', () => {
+    render(<TextboxLayer {...props({ boxes: [withBg('a')] })} />);
+    const el = boxEl('a');
+    expect(el.style.backgroundColor.replace(/\s/g, '')).toBe('rgba(255,255,255,0.9)');
+    // The pad is a spread shadow, so the text keeps its place.
+    expect(el.style.boxShadow).toMatch(/0(px)? 0(px)? 0(px)? [\d.]+px/);
+    expect(el.style.padding).toBe('');
+  });
+
+  it('uses the paper it is given (a themed dark page)', () => {
+    render(
+      <TextboxLayer
+        {...props({ boxes: [withBg('a')], paper: { color: '#1e1e1e', opacity: 0.9 } })}
+      />,
+    );
+    expect(boxEl('a').style.backgroundColor.replace(/\s/g, '')).toBe('rgba(30,30,30,0.9)');
+  });
+
+  it('keeps the backing while the box is edited, and grips over it', () => {
+    render(
+      <TextboxLayer
+        {...props({
+          boxes: [withBg('a')],
+          active: true,
+          editingId: 'a',
+          selectedId: 'a',
+          editText: 'x',
+          onResize: vi.fn(),
+        })}
+      />,
+    );
+    expect(boxEl('a').style.backgroundColor).not.toBe('');
+    expect(screen.getByRole('textbox').className).toContain('bg-transparent');
   });
 });

@@ -6,6 +6,7 @@
 
 import type { BookNote } from '@/types/book';
 import type { InkPoint, InkStroke } from '@/services/handwriting/model';
+import { TEXTBOX_BG_OPACITY } from '@/services/textbox/background';
 import { isTextboxNote, type TextboxNote } from '@/services/textbox/notes';
 import { parseColor, type Rgb } from './color';
 import { displaySize, toPdfPoint, toPdfRect, type PageGeometry, type PdfRect } from './geometry';
@@ -50,6 +51,8 @@ export interface FreeTextAnnot {
   textHeight: number;
   rotate: PageGeometry['rotate'];
   modified: number;
+  /** A box with `bg`: filled under its text (a printed page is white). */
+  background?: { color: Rgb; opacity: number };
 }
 
 export interface InkAnnot {
@@ -135,6 +138,7 @@ export const planTextbox = (
     textHeight,
     rotate: geom.rotate,
     modified: note.updatedAt || note.createdAt || Date.now(),
+    ...(note.box.bg && { background: { color: [1, 1, 1] as Rgb, opacity: TEXTBOX_BG_OPACITY } }),
   };
 };
 

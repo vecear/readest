@@ -104,6 +104,8 @@ export class HandwritingService {
   private liveErase = false;
   /** Last eraser sample, so consecutive batches erase along a connected path. */
   private eraseTail: InkPoint | null = null;
+  /** An eraser drag is under way, its erases grouped into one undo step. */
+  private erasing = false;
   private rect: PageRect;
   private onRender: (() => void) | null = null;
   /** Whether Shift is held, which snaps a line to horizontal or vertical. */
@@ -212,6 +214,7 @@ export class HandwritingService {
    * discarded, so it goes too.
    */
   setEditor(editor: HandwritingEditor) {
+    this.endEraseGesture();
     this.editor = editor;
     this.live = [];
     this.onRender?.();
@@ -352,6 +355,7 @@ export class HandwritingService {
     this.inputEl?.removeEventListener('pointermove', this.trackShift, true);
     this.inputEl = null;
     this.pointer.detach();
+    this.endEraseGesture();
     if (this.backend === 'boox') await this.boox.stop();
   }
 
@@ -360,11 +364,13 @@ export class HandwritingService {
   }
 
   undo() {
+    this.endEraseGesture();
     this.editor.undo(this.page);
     this.onRender?.();
   }
 
   redo() {
+    this.endEraseGesture();
     this.editor.redo(this.page);
     this.onRender?.();
   }
@@ -427,14 +433,25 @@ export class HandwritingService {
     return pinned;
   }
 
+  private endEraseGesture() {
+    if (!this.erasing) return;
+    this.erasing = false;
+    this.editor.endGroup();
+  }
+
   private onBatch(points: InkPoint[], kind: PointerBatchKind, erase: boolean) {
     if (kind === 'cancel') {
       this.live = [];
       this.eraseTail = null;
+      this.endEraseGesture();
       this.onRender?.();
       return;
     }
     if (erase || this.liveErase) {
+      if (!this.erasing) {
+        this.erasing = true;
+        this.editor.beginGroup();
+      }
       const path = this.eraseTail ? [this.eraseTail, ...points] : points;
       if (path.length) {
         const target = this.targetOf(path);
@@ -446,6 +463,7 @@ export class HandwritingService {
         );
       }
       this.eraseTail = kind === 'end' ? null : (path[path.length - 1] ?? null);
+      if (kind === 'end') this.endEraseGesture();
       this.live = [];
       this.onRender?.();
       return;

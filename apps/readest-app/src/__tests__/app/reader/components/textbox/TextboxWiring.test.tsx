@@ -15,13 +15,19 @@ const h = vi.hoisted(() => ({
   overlay: null as Props | null,
   handle: { undo: vi.fn(), redo: vi.fn(), restyle: vi.fn() },
   hw: { undo: vi.fn(), redo: vi.fn(), selectTool: vi.fn(), setErasing: vi.fn() },
-  saved: { color: '#e11d48', pt: 10 },
+  saved: { color: '#e11d48', pt: 10 } as { color: string; pt: number; bg?: boolean },
   setColor: vi.fn(),
   setPt: vi.fn(),
+  setBg: vi.fn(),
 }));
 
 vi.mock('@/app/reader/components/textbox/useTextboxStyle', () => ({
-  useTextboxStyle: () => ({ style: h.saved, setColor: h.setColor, setPt: h.setPt }),
+  useTextboxStyle: () => ({
+    style: h.saved,
+    setColor: h.setColor,
+    setPt: h.setPt,
+    setBg: h.setBg,
+  }),
 }));
 
 vi.mock('@/app/reader/hooks/useHandwriting', () => ({
@@ -195,5 +201,23 @@ describe('text boxes in the handwriting overlay', () => {
     h.enabled = true;
     rerender(<HandwritingOverlay bookKey='book-1' gridInsets={insets} />);
     expect(dock()['textActive']).toBe(false);
+  });
+});
+
+describe('text backing in the handwriting overlay', () => {
+  it('shows the saved backing and saves and applies a new one', () => {
+    h.saved = { color: '#e11d48', pt: 10, bg: true };
+    renderOverlay();
+    expect(dock()['textBg']).toBe(true);
+    act(() => void dock()['onSelectTextBg']!(false));
+    expect(h.setBg).toHaveBeenCalledWith(false);
+    expect(h.handle.restyle).toHaveBeenCalledWith({ bg: false });
+  });
+
+  it('shows the selected box backing over the saved one', () => {
+    renderOverlay();
+    expect(dock()['textBg']).toBe(false);
+    act(() => void h.overlay!['onSelectedStyleChange']!({ color: '#1a1a1a', pt: 8, bg: true }));
+    expect(dock()['textBg']).toBe(true);
   });
 });

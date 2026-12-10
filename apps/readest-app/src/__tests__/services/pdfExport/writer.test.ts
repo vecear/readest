@@ -132,6 +132,45 @@ describe('writeAnnotatedPdf', () => {
     );
   });
 
+  it('fills a box with bg white under its text, with /C as its background color', async () => {
+    const backed = textbox('backed', {
+      box: { page: 0, x: 0.1, y: 0.2, w: 0.3, fontSize: 0.02, h: 0.2, bg: true },
+    });
+    const { bytes } = await writeAnnotatedPdf(await samplePdf(), [backed], {
+      rasterize: fakeRasterize,
+    });
+    const free = (await annotsOf(bytes))[0]!.find((a) => a.subtype === 'FreeText')!;
+    const c = free.dict
+      .lookup(PDFName.of('C'), PDFArray)
+      .asArray()
+      .map((n) => (n as PDFNumber).asNumber());
+    expect(c).toEqual([1, 1, 1]);
+    const form = free.dict.lookup(PDFName.of('AP'), PDFDict).lookup(PDFName.of('N'), PDFStream);
+    const content = new TextDecoder().decode(decodePDFRawStream(form as PDFRawStream).decode());
+    const r = (n: number) => String(Math.round(n * 1000) / 1000);
+    const textHeight = 2 * 0.02 * 595 * 1.3;
+    expect(content).toBe(
+      `q /GS0 gs 1 1 1 rg 0 0 ${r(0.3 * 595)} ${r(0.2 * 842)} re f Q\n` +
+        `q ${r(0.3 * 595)} 0 0 ${r(textHeight)} 0 ${r(0.2 * 842 - textHeight)} cm /Im0 Do Q`,
+    );
+    const gs = form.dict
+      .lookup(PDFName.of('Resources'), PDFDict)
+      .lookup(PDFName.of('ExtGState'), PDFDict)
+      .lookup(PDFName.of('GS0'), PDFDict);
+    expect((gs.lookup(PDFName.of('ca')) as PDFNumber).asNumber()).toBe(0.9);
+  });
+
+  it('writes a box without bg with no /C and no fill', async () => {
+    const { bytes } = await writeAnnotatedPdf(await samplePdf(), notes, {
+      rasterize: fakeRasterize,
+    });
+    const free = (await annotsOf(bytes))[0]!.find((a) => a.subtype === 'FreeText')!;
+    expect(free.dict.lookup(PDFName.of('C'))).toBeUndefined();
+    const form = free.dict.lookup(PDFName.of('AP'), PDFDict).lookup(PDFName.of('N'), PDFStream);
+    const resources = form.dict.lookup(PDFName.of('Resources'), PDFDict);
+    expect(resources.lookup(PDFName.of('ExtGState'))).toBeUndefined();
+  });
+
   it('turns the text box on a rotated, cropped page', async () => {
     const { bytes } = await writeAnnotatedPdf(await samplePdf(), notes, {
       rasterize: fakeRasterize,

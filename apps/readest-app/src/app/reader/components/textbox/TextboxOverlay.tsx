@@ -7,11 +7,12 @@ import TextboxLayer from './TextboxLayer';
 import { usePageFrames } from './usePageFrames';
 import { useTextboxes, type TextboxStyle } from './useTextboxes';
 import { useTextboxKeys, type TextboxKeyActions } from './useTextboxKeys';
+import { useTextboxPaper } from './useTextboxPaper';
 
 export interface TextboxOverlayHandle extends TextboxKeyActions {
   undo: () => void;
   redo: () => void;
-  /** Applies a toolbar color or size to the selected box. */
+  /** Applies a toolbar color, size or backing to the selected box. */
   restyle: (style: Partial<TextboxStyle>) => void;
 }
 
@@ -40,6 +41,7 @@ const TextboxOverlay = forwardRef<TextboxOverlayHandle, TextboxOverlayProps>(
     framesRef.current = frames;
     const widthOf = useCallback((page: number) => pageWidthPt(framesRef.current, page), []);
     const tb = useTextboxes(bookKey, style, widthOf);
+    const paper = useTextboxPaper(bookKey, isPDF);
     const { getView } = useReaderStore();
 
     const keys = useTextboxKeys({
@@ -84,13 +86,14 @@ const TextboxOverlay = forwardRef<TextboxOverlayHandle, TextboxOverlayProps>(
     // The toolbar shows the selected box's own color and size.
     const selectedColor = tb.selectedStyle?.color;
     const selectedPt = tb.selectedStyle?.pt;
+    const selectedBg = !!tb.selectedStyle?.bg;
     useEffect(() => {
       onSelectedStyleChange?.(
         selectedColor !== undefined && selectedPt !== undefined
-          ? { color: selectedColor, pt: selectedPt }
+          ? { color: selectedColor, pt: selectedPt, ...(selectedBg && { bg: true }) }
           : null,
       );
-    }, [selectedColor, selectedPt, onSelectedStyleChange]);
+    }, [selectedColor, selectedPt, selectedBg, onSelectedStyleChange]);
 
     useEffect(() => {
       if (!selectedId || frames.length === 0) return;
@@ -119,6 +122,7 @@ const TextboxOverlay = forwardRef<TextboxOverlayHandle, TextboxOverlayProps>(
         selectable={selectable && !active}
         onSelect={tb.select}
         onResize={tb.resize}
+        paper={paper}
       />
     );
   },

@@ -221,12 +221,14 @@ describe('TextboxLayer resize handles', () => {
     }
   });
 
-  it('gives each grip a hit area of at least 16 px, 24 px for touch', () => {
+  it('gives each grip a 24 px hit area around a 10 px square', () => {
+    // Desktop grips grew from 16 px to 24 px (U10); touch was already 24 px.
     render(<TextboxLayer {...props({ active: true, selectedId: 'a' })} />);
     for (const kind of KINDS) {
-      expect(handle(kind).className).toMatch(/\bh-4 w-4\b/);
-      expect(handle(kind).className).toContain('pointer-coarse:h-6');
-      expect(handle(kind).className).toContain('pointer-coarse:w-6');
+      expect(handle(kind).className).toMatch(/\bh-6 w-6\b/);
+      expect((handle(kind).firstElementChild as HTMLElement).className).toMatch(
+        /\bh-2\.5 w-2\.5\b/,
+      );
     }
   });
 

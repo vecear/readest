@@ -1,11 +1,13 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 
 import { useEnv } from '@/context/EnvContext';
+import { useTranslation } from '@/hooks/useTranslation';
 import { useBookConfig, useBookDataStore } from '@/store/bookDataStore';
 import { useReaderStore } from '@/store/readerStore';
 import { useSettingsStore } from '@/store/settingsStore';
 import type { BookNote } from '@/types/book';
 import { uniqueId } from '@/utils/misc';
+import { eventDispatcher } from '@/utils/event';
 import { TextboxHistory } from '@/services/textbox/history';
 import {
   createTextboxNote,
@@ -24,6 +26,8 @@ export interface TextboxStyle {
   color: string;
   /** Font size in points; stored per box as a fraction of its page width. */
   pt: number;
+  /** Drawn on a backing in the page's color; present only when on. */
+  bg?: boolean;
 }
 
 /**
@@ -42,6 +46,7 @@ export function useTextboxes(
   const saveConfig = useBookDataStore((s) => s.saveConfig);
   const { getView } = useReaderStore();
   const { envConfig } = useEnv();
+  const _ = useTranslation();
   const booknotes = useBookConfig(bookKey)?.booknotes;
 
   const historyRef = useRef(new TextboxHistory());
@@ -100,6 +105,7 @@ export function useTextboxes(
         fontSize: ptToFontSize(style.pt, pageWidthPt(page)),
         color: style.color,
         text: '',
+        bg: style.bg,
         cfi,
       });
       setDraft(note);
@@ -107,7 +113,7 @@ export function useTextboxes(
       setEditingId(note.id);
       setSelectedId(note.id);
     },
-    [getView, bookKey, style.pt, style.color, pageWidthPt],
+    [getView, bookKey, style.pt, style.color, style.bg, pageWidthPt],
   );
 
   const startEdit = useCallback(
@@ -174,14 +180,15 @@ export function useTextboxes(
     [patch, getView, bookKey],
   );
 
-  /** Applies a color or size picked in the toolbar to the selected box. */
+  /** Applies a color, size or backing picked in the toolbar to the selected box. */
   const restyle = useCallback(
     (update: Partial<TextboxStyle>) => {
       const selected = selectedId && boxes.find((b) => b.id === selectedId);
       if (!selected) return;
-      const { color, pt } = update;
+      const { color, pt, bg } = update;
       patch(selected.id, {
         ...(color !== undefined && { color }),
+        ...(bg !== undefined && { bg }),
         ...(pt !== undefined && { fontSize: ptToFontSize(pt, pageWidthPt(selected.box.page)) }),
       });
     },
@@ -193,7 +200,7 @@ export function useTextboxes(
     const selected = selectedId ? boxes.find((b) => b.id === selectedId) : null;
     if (!selected) return null;
     const pt = nearestPt(fontSizeToPt(selected.box.fontSize, pageWidthPt(selected.box.page)));
-    return { color: selected.color ?? style.color, pt };
+    return { color: selected.color ?? style.color, pt, ...(selected.box.bg && { bg: true }) };
   }, [selectedId, boxes, pageWidthPt, style.color]);
 
   const remove = useCallback(
@@ -205,9 +212,16 @@ export function useTextboxes(
         return;
       }
       const note = liveBox(id);
-      if (note) change(note, deleteTextboxNote(note));
+      if (!note) return;
+      change(note, deleteTextboxNote(note));
+      // The toast has no action button; undo (toolbar or Ctrl+Z) brings it back.
+      eventDispatcher.dispatch('toast', {
+        type: 'info',
+        message: _('Text box deleted'),
+        timeout: 2000,
+      });
     },
-    [editingId, selectedId, draft, liveBox, change],
+    [editingId, selectedId, draft, liveBox, change, _],
   );
 
   const deselect = useCallback(() => setSelectedId(null), []);

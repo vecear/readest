@@ -29,7 +29,12 @@ vi.mock('@/components/settings/SubPageHeader', () => ({
 }));
 
 vi.mock('@/components/settings/primitives', () => ({
-  BoxedList: ({ children }: PropsWithChildren) => <div>{children}</div>,
+  BoxedList: ({ children, title }: PropsWithChildren<{ title?: string }>) => (
+    <div>
+      {title && <h2>{title}</h2>}
+      {children}
+    </div>
+  ),
   SettingsRow: ({ children, label }: PropsWithChildren<{ label: string }>) => (
     <div>
       <span>{label}</span>
@@ -63,6 +68,26 @@ describe('KeyboardShortcutsSettings', () => {
   afterEach(() => {
     cleanup();
     vi.restoreAllMocks();
+  });
+
+  test('as a sub-page of Behavior, shows the breadcrumb and the upstream section order', () => {
+    render(<KeyboardShortcutsSettings onBack={vi.fn()} />);
+    expect(screen.getByRole('heading', { level: 1, name: 'Keyboard Shortcuts' })).toBeTruthy();
+    expect(screen.getAllByRole('heading', { level: 2 })[0]!.textContent).toBe('General');
+  });
+
+  // The Shortcuts tab is a top-level panel: no "Behavior ›" breadcrumb, and the
+  // fork's own Annotations section comes first instead of after ~60 rows.
+  test('as its own tab, drops the breadcrumb and lists Annotations first', () => {
+    render(<KeyboardShortcutsSettings onBack={vi.fn()} standalone />);
+    expect(screen.queryByRole('heading', { level: 1, name: 'Keyboard Shortcuts' })).toBeNull();
+    expect(
+      screen.getByText('Choose the keyboard keys or mouse buttons that control Readest.'),
+    ).toBeTruthy();
+    expect(screen.getByText('Reset all')).toBeTruthy();
+    const sections = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
+    expect(sections[0]).toBe('Annotations');
+    expect(sections.slice(1)).toContain('General');
   });
 
   test('keeps later edits based on shortcuts reset outside the page', () => {

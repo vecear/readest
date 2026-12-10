@@ -4,15 +4,28 @@ import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_TEXTBOX_COLOR,
   DEFAULT_TEXTBOX_PT,
+  EINK_TEXTBOX_COLOR,
   FALLBACK_PAGE_WIDTH_PT,
   TEXTBOX_COLORS,
+  TEXTBOX_COLOR_NAMES,
   TEXTBOX_FONT_PTS,
   fontSizeToPt,
   nearestPt,
   pageWidthFromViewport,
   ptToFontSize,
   stepPt,
+  textboxColorFor,
 } from '@/services/textbox/style';
+
+/** WCAG 2 contrast ratio of a #rrggbb color against white. */
+const contrastOnWhite = (hex: string) => {
+  const channel = (i: number) => {
+    const c = parseInt(hex.slice(1 + i * 2, 3 + i * 2), 16) / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  };
+  const luminance = 0.2126 * channel(0) + 0.7152 * channel(1) + 0.0722 * channel(2);
+  return 1.05 / (luminance + 0.05);
+};
 
 describe('text box font sizes in points', () => {
   it('offers at least eight sizes, small ones included, in rising order', () => {
@@ -91,5 +104,40 @@ describe('text box colors', () => {
     for (const color of TEXTBOX_COLORS) expect(color).toMatch(/^#[0-9a-f]{6}$/);
     expect(DEFAULT_TEXTBOX_COLOR).toBe('#e11d48');
     expect(TEXTBOX_COLORS).toContain(DEFAULT_TEXTBOX_COLOR);
+  });
+
+  it('keeps every color readable as small text on a white page (4.5:1)', () => {
+    for (const color of TEXTBOX_COLORS) {
+      expect(contrastOnWhite(color), color).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it('uses the darker shade of the four colors that were too light', () => {
+    // #ea580c, #ca8a04, #16a34a and #0891b2 measured 2.9-3.7:1 on white.
+    for (const light of ['#ea580c', '#ca8a04', '#16a34a', '#0891b2']) {
+      expect(TEXTBOX_COLORS).not.toContain(light);
+    }
+    for (const dark of ['#c2410c', '#a16207', '#15803d', '#0e7490']) {
+      expect(TEXTBOX_COLORS).toContain(dark);
+    }
+  });
+
+  it('names every color, for its button label', () => {
+    for (const color of TEXTBOX_COLORS) expect(TEXTBOX_COLOR_NAMES[color]).toMatch(/^[A-Z]/);
+  });
+});
+
+describe('text box color on e-ink', () => {
+  it('writes in near black on black-and-white e-ink, whatever was picked', () => {
+    expect(EINK_TEXTBOX_COLOR).toBe('#1a1a1a');
+    expect(textboxColorFor('#e11d48', { isEink: true, isColorEink: false })).toBe('#1a1a1a');
+    expect(textboxColorFor(undefined, { isEink: true })).toBe('#1a1a1a');
+  });
+
+  it('keeps the picked color, or red by default, elsewhere', () => {
+    expect(textboxColorFor('#2563eb', { isEink: false })).toBe('#2563eb');
+    expect(textboxColorFor('#2563eb', { isEink: true, isColorEink: true })).toBe('#2563eb');
+    expect(textboxColorFor('', {})).toBe(DEFAULT_TEXTBOX_COLOR);
+    expect(textboxColorFor(undefined, { isEink: false })).toBe(DEFAULT_TEXTBOX_COLOR);
   });
 });

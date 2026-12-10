@@ -968,18 +968,30 @@ describe('TTSPlayerSheet', () => {
     expect(screen.queryByText('chapters-view')).toBeNull();
   });
 
-  test('personal fork: offline audio row shows no Premium badge and routes nowhere', () => {
+  // The fork used to show a disabled row that did nothing when clicked; it now
+  // hides the row for readers who are not entitled to it.
+  test('personal fork: a free user does not see the offline audio row', () => {
     fork.hidePurchases = true;
     try {
       mockQuota.userProfilePlan = 'free';
       const props = makeProps({ downloads: makeDownloads() });
       render(<TTSPlayerSheet {...props} />);
       expect(screen.queryByText('Premium')).toBeNull();
-      const row = screen.getByLabelText('Offline Audio') as HTMLButtonElement;
-      expect(row.disabled).toBe(true);
-      fireEvent.click(row);
+      expect(screen.queryByLabelText('Offline Audio')).toBeNull();
       expect(routerPush).not.toHaveBeenCalled();
-      expect(screen.queryByText('chapters-view')).toBeNull();
+    } finally {
+      fork.hidePurchases = false;
+    }
+  });
+
+  test('personal fork: a premium user still sees and opens the offline audio row', () => {
+    fork.hidePurchases = true;
+    try {
+      mockQuota.userProfilePlan = 'pro';
+      const props = makeProps({ downloads: makeDownloads() });
+      render(<TTSPlayerSheet {...props} />);
+      fireEvent.click(screen.getByLabelText('Offline Audio'));
+      expect(screen.getByText('chapters-view')).toBeTruthy();
     } finally {
       fork.hidePurchases = false;
     }

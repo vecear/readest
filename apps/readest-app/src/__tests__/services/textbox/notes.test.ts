@@ -180,3 +180,38 @@ describe('upsertBooknote', () => {
     expect(notes).toEqual([a]);
   });
 });
+
+describe('text box background (box.bg)', () => {
+  it('stores no bg key on a box made without one, so old data is unchanged', () => {
+    expect(make().box).not.toHaveProperty('bg');
+    expect(make({ bg: false }).box).not.toHaveProperty('bg');
+  });
+
+  it('stores bg: true on a box made with a background', () => {
+    expect(make({ bg: true }).box.bg).toBe(true);
+  });
+
+  it('turns the background on and off, dropping the key when off', () => {
+    const on = updateTextboxNote(make(), { bg: true }, 2000);
+    expect(on.box.bg).toBe(true);
+    const off = updateTextboxNote(on, { bg: false }, 3000);
+    expect(off.box).not.toHaveProperty('bg');
+  });
+
+  it('keeps the background through moves, resizes and text edits', () => {
+    const note = make({ bg: true });
+    const moved = updateTextboxNote(note, { x: 0.1, y: 0.2, w: 0.4, h: 0.1, text: 'x' }, 2000);
+    expect(moved.box.bg).toBe(true);
+    const restyled = updateTextboxNote(moved, { color: '#000000', fontSize: 0.03 }, 3000);
+    expect(restyled.box.bg).toBe(true);
+  });
+
+  it('accepts a box with or without bg, but not a malformed one', () => {
+    const box = make().box!;
+    expect(isTextboxNote({ ...make(), box: { ...box, bg: true } })).toBe(true);
+    expect(isTextboxNote(make())).toBe(true);
+    for (const bg of ['yes', 1, null]) {
+      expect(isTextboxNote({ ...make(), box: { ...box, bg } as never })).toBe(false);
+    }
+  });
+});

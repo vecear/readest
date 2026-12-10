@@ -18,7 +18,7 @@ export interface ReadestRowInputs {
 export const getReadestCloudRowStatus = (_: TranslationFunc, s: ReadestRowInputs): string => {
   if (!s.signedIn) return _('Not signed in');
   if (s.planLoading) return '…';
-  return s.enabled ? _('Active') : _('Off');
+  return s.enabled ? _('In Use') : _('Off');
 };
 
 export interface ThirdPartyRowInputs {
@@ -97,5 +97,5 @@ export const getThirdPartyRowStatus = (_: TranslationFunc, s: ThirdPartyRowInput
     // Books back up NOWHERE in this state — the row must say so.
     return _('Active · Book file uploads off');
   }
-  return _('Active');
+  return _('In Use');
 };

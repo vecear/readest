@@ -378,6 +378,7 @@ export const DEFAULT_READSETTINGS: ReadSettings = {
   handwritingMarkerWidth: DEFAULT_MARKER_WIDTH,
   textboxColor: DEFAULT_TEXTBOX_COLOR,
   textboxFontPt: DEFAULT_TEXTBOX_PT,
+  textboxBackground: false,
   highlightStyle: 'highlight',
   highlightStyles: {
     highlight: 'yellow',

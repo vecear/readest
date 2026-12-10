@@ -12,7 +12,9 @@ const m = vi.hoisted(() => ({
     widthPt?: number;
   }[],
   selectedId: null as string | null,
-  selectedStyle: null as { color: string; pt: number } | null,
+  selectedStyle: null as { color: string; pt: number; bg?: boolean } | null,
+  layer: null as Record<string, unknown> | null,
+  paperFor: null as { bookKey: string; isPDF: boolean } | null,
   boxes: [] as unknown[],
   deselect: vi.fn(),
   format: 'PDF',
@@ -46,7 +48,18 @@ vi.mock('@/app/reader/components/textbox/useTextboxes', () => ({
     };
   },
 }));
-vi.mock('@/app/reader/components/textbox/TextboxLayer', () => ({ default: () => null }));
+vi.mock('@/app/reader/components/textbox/TextboxLayer', () => ({
+  default: (props: Record<string, unknown>) => {
+    m.layer = props;
+    return null;
+  },
+}));
+vi.mock('@/app/reader/components/textbox/useTextboxPaper', () => ({
+  useTextboxPaper: (bookKey: string, isPDF: boolean) => {
+    m.paperFor = { bookKey, isPDF };
+    return { color: '#1e1e1e', opacity: 0.9 };
+  },
+}));
 vi.mock('@/store/readerStore', () => ({ useReaderStore: () => ({ getView: () => null }) }));
 
 const rect = { left: 0, top: 0, width: 600, height: 800 };
@@ -137,5 +150,19 @@ describe('TextboxOverlay', () => {
     m.selectedStyle = null;
     renderOverlay();
     expect(onSelectedStyle).toHaveBeenLastCalledWith(null);
+  });
+
+  it('reports the selected box backing too', () => {
+    m.selectedId = 'a';
+    m.frames = [{ index: 0, rect, widthPt: 612 }];
+    m.selectedStyle = { color: '#2563eb', pt: 14, bg: true };
+    renderOverlay();
+    expect(onSelectedStyle).toHaveBeenLastCalledWith({ color: '#2563eb', pt: 14, bg: true });
+  });
+
+  it('hands the layer the backing color of the page as shown', () => {
+    renderOverlay();
+    expect(m.paperFor).toEqual({ bookKey: 'book-1', isPDF: true });
+    expect(m.layer!['paper']).toEqual({ color: '#1e1e1e', opacity: 0.9 });
   });
 });

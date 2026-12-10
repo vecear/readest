@@ -1,8 +1,12 @@
 import clsx from 'clsx';
 import React, { useLayoutEffect, useRef, useState } from 'react';
-import { RiCloseLine } from 'react-icons/ri';
 
 import { useTranslation } from '@/hooks/useTranslation';
+import {
+  TEXTBOX_BG_OPACITY,
+  textboxBackgroundFill,
+  type Paper,
+} from '@/services/textbox/background';
 import { frameAt, placeTextbox, pointOnPage, type PageFrame } from '@/services/textbox/layout';
 import type { TextboxNote } from '@/services/textbox/notes';
 import {
@@ -13,6 +17,9 @@ import {
   type TextboxHandle,
 } from '@/services/textbox/resize';
 import { followPointerDrag } from '../annotationSelect/pointerDrag';
+import AnnotationDeleteButton from './AnnotationDeleteButton';
+import TextboxInputBar from './TextboxInputBar';
+import { useCoarsePointer } from './useCoarsePointer';
 
 // A press that moves less than this (CSS px) is a tap, not a drag.
 const DRAG_THRESHOLD = 4;
@@ -20,6 +27,14 @@ const DRAG_THRESHOLD = 4;
 const WHEEL_LINE_PX = 16;
 // The selection frame and its grips sit this far (CSS px) outside the text.
 const FRAME_PAD = 6;
+// The delete button's center over a box with grips: its 40 px touch target
+// clears the top right grip's 24 px one.
+const DELETE_ABOVE_GRIP = -(FRAME_PAD + 34);
+// The backing of a box with `bg` reaches this far past its text (in ems, at
+// least BG_MIN_PAD CSS px), as a spread shadow so the text keeps its place.
+const BG_PAD_EM = 0.2;
+const BG_MIN_PAD = 2;
+const WHITE_PAPER: Paper = { color: '#ffffff', opacity: TEXTBOX_BG_OPACITY };
 // Where each grip's center sits on the frame.
 const HANDLE_SPOT: Record<TextboxHandle, { left: string; top: string }> = {
   nw: { left: `-${FRAME_PAD}px`, top: `-${FRAME_PAD}px` },
@@ -63,6 +78,8 @@ interface TextboxLayerProps {
   onSelect?: (id: string) => void;
   /** Sets a box's place, width and height (page fractions) from a grip. */
   onResize?: (id: string, geometry: TextboxGeometry) => void;
+  /** The backing of boxes with `bg`: the page's color as shown (default white). */
+  paper?: Paper;
 }
 
 interface Drag {
@@ -130,8 +147,10 @@ const TextboxLayer: React.FC<TextboxLayerProps> = ({
   selectable = false,
   onSelect,
   onResize,
+  paper = WHITE_PAPER,
 }) => {
   const _ = useTranslation();
+  const backing = textboxBackgroundFill(paper);
   const [drag, setDrag] = useState<Drag | null>(null);
   const [resizing, setResizing] = useState<Resize | null>(null);
   const interactive = active || selectable;
@@ -139,6 +158,10 @@ const TextboxLayer: React.FC<TextboxLayerProps> = ({
   // closes it, the way a tap away ends an edit anywhere else.
   const busyAtPressRef = useRef(false);
   const fieldRef = useRef<HTMLTextAreaElement | null>(null);
+  // On a touch screen the text is typed in a bar below the page, at a size
+  // that can be read; the box shows it, set as it will be saved.
+  const coarse = useCoarsePointer();
+  const editingShown = !!editingId && boxes.some((b) => b.id === editingId);
 
   // The field grows with its text.
   useLayoutEffect(() => {
@@ -196,8 +219,12 @@ const TextboxLayer: React.FC<TextboxLayerProps> = ({
         setDrag(null);
         if (e?.type !== 'pointerup') return;
         if (!dragging) {
-          if (active) onEdit(box.id);
-          else onSelect?.(box.id);
+          if (active) {
+            // The bar's field kept its focus (see onMouseDown below), so the
+            // box typed in there has not been saved by a blur.
+            if (coarse && editingId) onCommit();
+            onEdit(box.id);
+          } else onSelect?.(box.id);
           return;
         }
         const { dx, dy } = offset(e);
@@ -276,7 +303,10 @@ const TextboxLayer: React.FC<TextboxLayerProps> = ({
         const placed = placeTextbox(sized, frame.rect, origin);
         const moving = drag?.id === box.id ? drag : null;
         const marked = interactive && (editing || selectedId === box.id);
-        const grips = marked && !!onResize;
+        // A finger's grips would cover the text being typed; they come back
+        // once the edit ends and the box stays selected.
+        const grips = marked && !!onResize && !(coarse && editing);
+        const typedInBar = coarse && editing;
         // Only a box the tool or a desktop click owns shows its outline; a
         // selectable one hints at itself under the pointer.
         const outline = active
@@ -292,6 +322,7 @@ const TextboxLayer: React.FC<TextboxLayerProps> = ({
                 : 'outline outline-1'
               : 'hover:outline-dashed hover:outline-1'
             : null;
+        const bgPad = Math.max(BG_MIN_PAD, placed.fontSize * BG_PAD_EM);
         return (
           <div
             key={box.id}
@@ -319,17 +350,31 @@ const TextboxLayer: React.FC<TextboxLayerProps> = ({
               // The frame runs through the grips, clear of the text.
               outlineOffset: grips ? FRAME_PAD : undefined,
               lineHeight: 1.3,
+              // A backing in the page's color hides the print under the text.
+              ...(box.box.bg && {
+                backgroundColor: backing,
+                boxShadow: `0 0 0 ${bgPad}px ${backing}`,
+                borderRadius: bgPad,
+              }),
               pointerEvents: interactive ? 'auto' : 'none',
               touchAction: interactive ? 'none' : undefined,
             }}
             onPointerDown={(event) => startPress(event, box, frame)}
+            // A tap opens the box at pointerup; the mousedown the browser
+            // sends after it would take the focus off the bar's field and
+            // end that edit at once.
+            onMouseDown={coarse ? (event) => event.preventDefault() : undefined}
             onDoubleClick={(event) => {
               if (!interactive || editing) return;
               event.stopPropagation();
               onEdit(box.id);
             }}
           >
-            {editing ? (
+            {typedInBar ? (
+              <div className='whitespace-pre-wrap break-words select-none'>
+                {editText || <span className='opacity-50'>{_('Type here')}</span>}
+              </div>
+            ) : editing ? (
               <textarea
                 ref={fieldRef}
                 // eslint-disable-next-line jsx-a11y/no-autofocus
@@ -354,7 +399,7 @@ const TextboxLayer: React.FC<TextboxLayerProps> = ({
                 }}
                 // Transparent, so the page shows through while typing; the
                 // box's dashed outline marks where the text goes.
-                className='block w-full resize-none overflow-hidden border-0 bg-transparent p-0 outline-none'
+                className='block w-full resize-none overflow-hidden border-0 bg-transparent p-0 outline-none placeholder:text-current placeholder:opacity-50'
                 style={{
                   font: 'inherit',
                   color: 'inherit',
@@ -365,29 +410,14 @@ const TextboxLayer: React.FC<TextboxLayerProps> = ({
             ) : (
               <div className='whitespace-pre-wrap break-words select-none'>{box.note}</div>
             )}
-            {(active || marked) && (
-              <button
-                type='button'
-                aria-label={_('Delete')}
-                className={clsx(
-                  'bg-base-100 border-base-300 text-base-content absolute flex h-5 w-5 items-center justify-center rounded-full border p-0 text-xs',
-                  !grips && '-end-2.5 -top-2.5',
-                )}
-                // With grips shown it sits above the top right one, clear of
-                // its (touch-sized) hit area.
-                style={
-                  grips
-                    ? { fontSize: 12, top: -FRAME_PAD - 34, right: -FRAME_PAD - 10 }
-                    : { fontSize: 12 }
-                }
-                onPointerDown={(event) => event.stopPropagation()}
-                onClick={(event) => {
-                  event.stopPropagation();
-                  onDelete(box.id);
-                }}
-              >
-                <RiCloseLine />
-              </button>
+            {marked && (
+              // On the top right corner; with grips shown, above the top
+              // right one, clear of its hit area.
+              <AnnotationDeleteButton
+                top={grips ? DELETE_ABOVE_GRIP : 0}
+                right={grips ? -FRAME_PAD : 0}
+                onDelete={() => onDelete(box.id)}
+              />
             )}
             {grips &&
               TEXTBOX_HANDLES.map((handle) => (
@@ -396,7 +426,7 @@ const TextboxLayer: React.FC<TextboxLayerProps> = ({
                   data-testid={`textbox-handle-${handle}-${box.id}`}
                   aria-hidden='true'
                   // A transparent hit area around a small square in the text color.
-                  className='absolute z-10 flex h-4 w-4 -translate-x-1/2 -translate-y-1/2 items-center justify-center pointer-coarse:h-6 pointer-coarse:w-6'
+                  className='absolute z-10 flex h-6 w-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center'
                   style={{
                     ...HANDLE_SPOT[handle],
                     cursor: handleCursor(handle),
@@ -416,6 +446,14 @@ const TextboxLayer: React.FC<TextboxLayerProps> = ({
           </div>
         );
       })}
+      {coarse && editingShown && (
+        <TextboxInputBar
+          text={editText}
+          onChange={onEditTextChange}
+          onCommit={onCommit}
+          onDeselect={onDeselect}
+        />
+      )}
     </div>
   );
 };

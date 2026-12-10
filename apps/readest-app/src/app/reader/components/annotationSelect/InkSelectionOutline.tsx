@@ -3,6 +3,7 @@ import React, { useState } from 'react';
 
 import type { PageRect } from '@/services/handwriting/coords';
 import { followPointerDrag } from './pointerDrag';
+import AnnotationDeleteButton from '../textbox/AnnotationDeleteButton';
 
 /** Room (CSS px) between a stroke and its selection outline. */
 const PAD = 4;
@@ -17,6 +18,8 @@ interface InkSelectionOutlineProps {
   movable?: boolean;
   /** Drops the stroke moved by window pixels. */
   onMove?: (dxPx: number, dyPx: number) => void;
+  /** Deletes the stroke (undoable), from a button on the outline's corner. */
+  onDelete?: () => void;
 }
 
 /** The outline of a selected stroke; dragging it moves the stroke where it may move. */
@@ -25,6 +28,7 @@ const InkSelectionOutline: React.FC<InkSelectionOutlineProps> = ({
   origin,
   movable = false,
   onMove,
+  onDelete,
 }) => {
   const [offset, setOffset] = useState<{ dx: number; dy: number } | null>(null);
 
@@ -55,7 +59,8 @@ const InkSelectionOutline: React.FC<InkSelectionOutlineProps> = ({
     <div
       data-testid='ink-selection'
       data-ink-selection=''
-      aria-hidden='true'
+      // Only its delete button is for assistive tech; the outline is a picture.
+      aria-hidden={onDelete ? undefined : 'true'}
       className={clsx(
         'border-base-content/60 absolute rounded-sm border border-dashed',
         movable ? 'cursor-move' : 'cursor-default',
@@ -71,7 +76,9 @@ const InkSelectionOutline: React.FC<InkSelectionOutlineProps> = ({
         boxShadow: '0 0 0 1px color-mix(in srgb, var(--color-base-100, #fff) 70%, transparent)',
       }}
       onPointerDown={onPointerDown}
-    />
+    >
+      {onDelete && <AnnotationDeleteButton top={0} right={0} onDelete={onDelete} />}
+    </div>
   );
 };
 

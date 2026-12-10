@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useTextboxes } from '@/app/reader/components/textbox/useTextboxes';
 import type { BookNote } from '@/types/book';
+import { eventDispatcher } from '@/utils/event';
 
 const m = vi.hoisted(() => {
   const state = { config: { booknotes: [] as BookNote[] } };
@@ -115,6 +116,26 @@ describe('useTextboxes', () => {
     expect(notes()[0]!.deletedAt).toBeTruthy();
   });
 
+  it('tells the reader a box was deleted, but not for a draft that was never saved', () => {
+    const dispatch = vi.spyOn(eventDispatcher, 'dispatch').mockResolvedValue(undefined);
+    try {
+      const { result, id } = saved();
+      act(() => result.current.remove(id));
+      expect(dispatch).toHaveBeenCalledWith(
+        'toast',
+        expect.objectContaining({ type: 'info', message: 'Text box deleted' }),
+      );
+
+      dispatch.mockClear();
+      act(() => result.current.create(0, 0.1, 0.1));
+      const draftId = result.current.editingId!;
+      act(() => result.current.remove(draftId));
+      expect(dispatch).not.toHaveBeenCalledWith('toast', expect.anything());
+    } finally {
+      dispatch.mockRestore();
+    }
+  });
+
   it('moves and restyles the selected box', () => {
     const { result, id } = saved();
     act(() => result.current.move(id, 0.5, 0.7));
@@ -191,5 +212,37 @@ describe('useTextboxes', () => {
     act(() => result.current.commit());
     expect(notes()[0]).toBe(highlight);
     expect(notes()).toHaveLength(2);
+  });
+
+  it('gives a new box the backing of the current style', () => {
+    const { result } = renderHook(() =>
+      useTextboxes('book-1', { ...style, bg: true }, pageWidthPt),
+    );
+    act(() => result.current.create(1, 0.2, 0.2));
+    act(() => result.current.setEditText('on paper'));
+    act(() => result.current.commit());
+    expect(notes()[0]!.box!.bg).toBe(true);
+    // Without one in the style, no key is stored at all.
+    const plain = saved();
+    expect(notes()[1]!.box).not.toHaveProperty('bg');
+    expect(plain.result.current.selectedStyle).toEqual({ color: '#c2410c', pt: 11 });
+  });
+
+  it('turns the selected box backing on and off as one undo step each', () => {
+    const { result, rerender, id } = saved();
+    act(() => result.current.startEdit(id));
+    act(() => result.current.restyle({ bg: true }));
+    expect(notes()[0]!.box!.bg).toBe(true);
+    rerender();
+    expect(result.current.selectedStyle).toEqual({ color: '#c2410c', pt: 11, bg: true });
+    act(() => result.current.commit());
+    act(() => result.current.restyle({ bg: false }));
+    expect(notes()[0]!.box).not.toHaveProperty('bg');
+    act(() => result.current.undo());
+    expect(notes()[0]!.box!.bg).toBe(true);
+    act(() => result.current.undo());
+    expect(notes()[0]!.box).not.toHaveProperty('bg');
+    act(() => result.current.redo());
+    expect(notes()[0]!.box!.bg).toBe(true);
   });
 });

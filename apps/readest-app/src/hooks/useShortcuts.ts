@@ -38,6 +38,11 @@ const useShortcuts = (
      * shortcuts uses 'iframe-page-turn-keydown', dispatched ahead of it.
      */
     iframeChannel?: string;
+    /**
+     * Offered a key none of the actions took; true claims it as handled.
+     * Lets a mode hold back the reader's keys it doesn't use itself.
+     */
+    onUnhandledKey?: (eventLike: ShortcutEventLike, event: KeyboardEvent | MessageEvent) => boolean;
   } = {},
 ) => {
   const iframeChannel = options.iframeChannel ?? 'iframe-shortcut-keydown';
@@ -76,6 +81,7 @@ const useShortcuts = (
         if (result !== false) return true;
       }
     }
+    if (options.onUnhandledKey?.(eventLike, event)) return true;
     // Keep Backspace from navigating away when no action claims it.
     return (
       eventLike.key.toLowerCase() === 'backspace' &&

@@ -3,7 +3,7 @@ import { useEffect, useRef, type RefObject } from 'react';
 import { useSidebarStore } from '@/store/sidebarStore';
 import { eventDispatcher } from '@/utils/event';
 import type { TextboxOverlayHandle } from '../textbox/TextboxOverlay';
-import { isOverlayOpen, type ToolSwitch } from '../tools/activeTool';
+import { closeToolOptions, isOverlayOpen, type ToolSwitch } from '../tools/activeTool';
 import type { AnnotationDomain } from './annotationKeys';
 import { useDesktopPointer } from './platform';
 import { useAnnotationShortcuts } from './useAnnotationShortcuts';
@@ -89,6 +89,7 @@ export function useDesktopAnnotations({
     saveDrawing,
     closeTools: () => tools.close(),
     overlayOpen: () => isOverlayOpen(),
+    closeToolOptions: () => closeToolOptions(),
   });
 
   return { desktop, ink };

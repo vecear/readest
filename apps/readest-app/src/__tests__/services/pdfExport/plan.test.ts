@@ -10,6 +10,7 @@ import {
   planTextbox,
   textboxRequest,
 } from '@/services/pdfExport/plan';
+import { TEXTBOX_BG_OPACITY } from '@/services/textbox/background';
 import type { TextboxNote } from '@/services/textbox/notes';
 import { ink, stroke, textbox } from './fixtures';
 
@@ -74,6 +75,18 @@ describe('planTextbox', () => {
     const annot = planTextbox(textboxRequest(textbox('t') as TextboxNote, a4), a4, 40);
     expect(annot.height).toBe(40);
     expect(annot.textHeight).toBe(40);
+  });
+
+  it('gives a box with bg a white, slightly see-through backing', () => {
+    const base = textbox('t') as TextboxNote;
+    const note = { ...base, box: { ...base.box, bg: true as const } };
+    const annot = planTextbox(textboxRequest(note, a4), a4, 40);
+    expect(annot.background).toEqual({ color: [1, 1, 1], opacity: TEXTBOX_BG_OPACITY });
+  });
+
+  it('plans a box without bg exactly as before, with no background key', () => {
+    const annot = planTextbox(textboxRequest(textbox('t') as TextboxNote, a4), a4, 40);
+    expect(annot).not.toHaveProperty('background');
   });
 });
 

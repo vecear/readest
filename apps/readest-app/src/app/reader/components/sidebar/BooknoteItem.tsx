@@ -12,6 +12,7 @@ import {
 import { getDirFromUILanguage } from '@/utils/rtl';
 import { useEnv } from '@/context/EnvContext';
 import { BookNote, HighlightColor } from '@/types/book';
+import type { InkStroke } from '@/services/handwriting/model';
 import { useSettingsStore } from '@/store/settingsStore';
 import { useBookProgress } from '@/store/readerProgressStore';
 import { useReaderStore } from '@/store/readerStore';
@@ -42,6 +43,20 @@ const kindOf = (item: BookNote) => {
   if (item.type === 'textbox') return { label: 'Text Box', Icon: PiTextT };
   if (item.note) return { label: 'Note', Icon: PiNotePencil };
   return { label: 'Highlight', Icon: PiHighlighter };
+};
+
+/**
+ * What a drawing is made of, so two drawings on one page can be told apart:
+ * the tools used (a line is stored as two-point pen ink) and each distinct
+ * color, in drawing order.
+ */
+const summarizeInk = (strokes: InkStroke[]) => {
+  const kinds = new Set(
+    strokes.map((s) => (s.tool === 'marker' ? 'Marker' : s.points.length === 2 ? 'Line' : 'Pen')),
+  );
+  const tools = (['Pen', 'Marker', 'Line'] as const).filter((t) => kinds.has(t));
+  const colors = [...new Set(strokes.map((s) => s.color))];
+  return { tools, colors, count: strokes.length };
 };
 
 interface BooknoteItemProps {
@@ -77,6 +92,10 @@ const BooknoteItem: React.FC<BooknoteItemProps> = ({
 
   const { text, cfi, note } = item;
   const kind = kindOf(item);
+  const inkSummary = useMemo(
+    () => (item.type === 'ink' && item.ink?.length ? summarizeInk(item.ink) : null),
+    [item.type, item.ink],
+  );
   const kindIconSize = useResponsiveSize(12);
   const isBookmark = item.type === 'bookmark';
   const saveBooknoteNoteText = useSaveBooknoteNoteText(bookKey);
@@ -308,6 +327,7 @@ const BooknoteItem: React.FC<BooknoteItemProps> = ({
             role='img'
             aria-label={_(kind.label)}
             className='bg-base-content/10 text-base-content/60 flex h-5 w-5 shrink-0 items-center justify-center rounded-full'
+            style={item.type === 'textbox' && item.color ? { color: item.color } : undefined}
           >
             <kind.Icon size={kindIconSize} aria-hidden='true' />
           </span>
@@ -362,8 +382,25 @@ const BooknoteItem: React.FC<BooknoteItemProps> = ({
                   } as React.CSSProperties
                 }
               >
-                {text || (item.type === 'ink' ? _('Drawing') : '')}
+                {inkSummary
+                  ? _('{{tools}} · {{n}} stroke(s)', {
+                      tools: inkSummary.tools.map((t) => _(t)).join(' / '),
+                      n: inkSummary.count,
+                    })
+                  : text || (item.type === 'ink' ? _('Drawing') : '')}
               </span>
+              {inkSummary && (
+                <span className='ms-1.5 inline-flex items-center gap-1 align-middle'>
+                  {inkSummary.colors.map((color) => (
+                    <span
+                      key={color}
+                      data-testid='ink-color-dot'
+                      className='ring-base-content/30 inline-block h-2.5 w-2.5 rounded-full ring-1'
+                      style={{ backgroundColor: color }}
+                    />
+                  ))}
+                </span>
+              )}
             </div>
           </div>
         </div>
@@ -401,16 +438,18 @@ const BooknoteItem: React.FC<BooknoteItemProps> = ({
             <BooknoteTimeLabel createdAt={item.createdAt} />
           </div>
           <div className={clsx('flex items-center justify-end gap-4', isEditable && 'w-full')}>
-            <button
-              onClick={handleCopyLink}
-              className={clsx(
-                'btn btn-ghost btn-xs text-base-content p-0 opacity-0 transition duration-300 ease-in-out hover:border-transparent hover:bg-transparent',
-                actionButtonReveal,
-              )}
-              aria-label={_('Copy')}
-            >
-              <MdContentCopy size={size18} />
-            </button>
+            {item.type !== 'ink' && (
+              <button
+                onClick={handleCopyLink}
+                className={clsx(
+                  'btn btn-ghost btn-xs text-base-content p-0 opacity-0 transition duration-300 ease-in-out hover:border-transparent hover:bg-transparent',
+                  actionButtonReveal,
+                )}
+                aria-label={_('Copy')}
+              >
+                <MdContentCopy size={size18} />
+              </button>
+            )}
 
             <button
               onClick={deleteNote.bind(null, item)}

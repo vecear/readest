@@ -59,6 +59,9 @@ vi.mock('@/app/reader/components/textbox/useTextboxes', () => ({
   },
 }));
 vi.mock('@/app/reader/components/textbox/TextboxLayer', () => ({ default: () => null }));
+vi.mock('@/app/reader/components/textbox/useTextboxPaper', () => ({
+  useTextboxPaper: () => ({ color: '#ffffff', opacity: 0.9 }),
+}));
 vi.mock('@/store/readerStore', () => ({ useReaderStore: () => ({ getView: () => null }) }));
 const rect = { left: 0, top: 0, width: 600, height: 800 };
 const box = (id: string, page: number) =>

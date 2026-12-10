@@ -8,6 +8,7 @@ import { useResponsiveSize } from '@/hooks/useResponsiveSize';
 import { useBookData } from '@/store/bookDataStore';
 import { useReaderStore } from '@/store/readerStore';
 import { eventDispatcher } from '@/utils/event';
+import { useShortcutHint } from '../tools/shortcutHint';
 import { useTextModeStore } from './textModeStore';
 
 /**
@@ -19,6 +20,7 @@ const TextboxHeaderButton: React.FC<{ bookKey: string }> = ({ bookKey }) => {
   const _ = useTranslation();
   const { appService } = useEnv();
   const iconSize18 = useResponsiveSize(18);
+  const shortcut = useShortcutHint('onToggleTextMode');
   const fixedLayout = !!useBookData(bookKey)?.isFixedLayout;
   const drawing = useReaderStore((state) => !!state.viewStates?.[bookKey]?.drawingEnabled);
   const textMode = useTextModeStore((state) => !!state.modes[bookKey]);
@@ -33,7 +35,7 @@ const TextboxHeaderButton: React.FC<{ bookKey: string }> = ({ bookKey }) => {
         appService?.isMobileApp && 'hover:bg-transparent',
         active && 'bg-base-300/50',
       )}
-      title={label}
+      title={shortcut ? _('{{label}} ({{shortcut}})', { label, shortcut }) : label}
       aria-label={label}
       aria-pressed={active}
       onClick={() => eventDispatcher.dispatch('handwriting', { action: 'text', bookKey })}

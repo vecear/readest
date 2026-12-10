@@ -3,21 +3,23 @@ import { useCallback, useMemo } from 'react';
 import { useEnv } from '@/context/EnvContext';
 import { saveSysSettings } from '@/helpers/settings';
 import { useSettingsStore } from '@/store/settingsStore';
-import { DEFAULT_TEXTBOX_COLOR, DEFAULT_TEXTBOX_PT, nearestPt } from '@/services/textbox/style';
+import { DEFAULT_TEXTBOX_PT, nearestPt, textboxColorFor } from '@/services/textbox/style';
 import type { ReadSettings } from '@/types/settings';
 import type { TextboxStyle } from './useTextboxes';
 
 /**
- * The text tool's color and size for new boxes, kept in the read settings
+ * The text tool's color, size and backing for new boxes, kept in the read settings
  * like the pen's, so the next session starts with the last choice.
  */
 export function useTextboxStyle() {
   const { settings } = useSettingsStore();
   const { envConfig } = useEnv();
   const readSettings = settings.globalReadSettings;
-  const color = readSettings.textboxColor || DEFAULT_TEXTBOX_COLOR;
+  // Monochrome E-Ink hides the palette, so new boxes there are always black.
+  const color = textboxColorFor(readSettings.textboxColor, settings.globalViewSettings ?? {});
   const pt = nearestPt(readSettings.textboxFontPt ?? DEFAULT_TEXTBOX_PT);
-  const style = useMemo((): TextboxStyle => ({ color, pt }), [color, pt]);
+  const bg = readSettings.textboxBackground === true;
+  const style = useMemo((): TextboxStyle => ({ color, pt, ...(bg && { bg }) }), [color, pt, bg]);
 
   const save = useCallback(
     (changes: Partial<ReadSettings>) =>
@@ -30,6 +32,7 @@ export function useTextboxStyle() {
 
   const setColor = useCallback((next: string) => void save({ textboxColor: next }), [save]);
   const setPt = useCallback((next: number) => void save({ textboxFontPt: next }), [save]);
+  const setBg = useCallback((next: boolean) => void save({ textboxBackground: next }), [save]);
 
-  return { style, setColor, setPt };
+  return { style, setColor, setPt, setBg };
 }

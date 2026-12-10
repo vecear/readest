@@ -48,9 +48,20 @@ type PendingReplacement = Recording & {
 
 interface KeyboardShortcutsSettingsProps {
   onBack: () => void;
+  /**
+   * Shown as its own Settings tab (personal fork) rather than as a sub-page of
+   * Behavior: no breadcrumb back to Behavior, and the fork's Annotations
+   * section first.
+   */
+  standalone?: boolean;
 }
 
-const KeyboardShortcutsSettings: React.FC<KeyboardShortcutsSettingsProps> = ({ onBack }) => {
+const ANNOTATIONS_SECTION = 'Annotations';
+
+const KeyboardShortcutsSettings: React.FC<KeyboardShortcutsSettingsProps> = ({
+  onBack,
+  standalone = false,
+}) => {
   const _ = useTranslation();
   const isMac = isMacPlatform();
   const [shortcuts, setShortcuts] = useState<ShortcutConfig>(loadShortcuts);
@@ -227,30 +238,43 @@ const KeyboardShortcutsSettings: React.FC<KeyboardShortcutsSettingsProps> = ({ o
     setPendingReplacement(null);
   };
 
+  const resetAllButton = (
+    <button
+      type='button'
+      className='btn btn-ghost btn-sm h-8 min-h-8 px-2'
+      onClick={resetAll}
+      disabled={!hasCustomShortcuts}
+    >
+      {_('Reset all')}
+    </button>
+  );
+  const description = _('Choose the keyboard keys or mouse buttons that control Readest.');
+  const sections: readonly string[] = standalone
+    ? [ANNOTATIONS_SECTION, ...SHORTCUT_SECTIONS.filter((s) => s !== ANNOTATIONS_SECTION)]
+    : SHORTCUT_SECTIONS;
+
   return (
     <div ref={rootRef} className='w-full' data-shortcut-recording={listening ? 'true' : undefined}>
-      <SubPageHeader
-        parentLabel={_('Behavior')}
-        currentLabel={_('Keyboard Shortcuts')}
-        description={_('Choose the keyboard keys or mouse buttons that control Readest.')}
-        onBack={onBack}
-        rightSlot={
-          <button
-            type='button'
-            className='btn btn-ghost btn-sm h-8 min-h-8 px-2'
-            onClick={resetAll}
-            disabled={!hasCustomShortcuts}
-          >
-            {_('Reset all')}
-          </button>
-        }
-      />
+      {standalone ? (
+        <div className='mb-6 flex items-start justify-between gap-2 px-4'>
+          <p className='text-base-content/70 leading-relaxed'>{description}</p>
+          {resetAllButton}
+        </div>
+      ) : (
+        <SubPageHeader
+          parentLabel={_('Behavior')}
+          currentLabel={_('Keyboard Shortcuts')}
+          description={description}
+          onBack={onBack}
+          rightSlot={resetAllButton}
+        />
+      )}
 
       {/* No px-4 here: BoxedList's `SectionTitle` carries its own `ps-4`, so the
           group titles line up with the SubPageHeader breadcrumb and the cards
           bleed to the panel edge — the same shape as the Integrations panel. */}
       <div className='space-y-6 pb-4'>
-        {SHORTCUT_SECTIONS.map((section) => {
+        {sections.map((section) => {
           const actions = (Object.keys(shortcuts) as ShortcutAction[]).filter(
             (action) => shortcuts[action].section === section,
           );

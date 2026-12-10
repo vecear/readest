@@ -776,6 +776,11 @@ const IntegrationsPanel: React.FC = () => {
 
       <div className='w-full' data-setting-id='settings.integrations.cloudSync'>
         <SectionTitle className='mb-2'>{_('Cloud Sync')}</SectionTitle>
+        <p className='text-base-content/70 mb-2 px-1 text-xs leading-relaxed'>
+          {_(
+            'Text boxes sync only through file sync services such as Google Drive, not through Readest Cloud.',
+          )}
+        </p>
         <div className='card eink-bordered border-base-200 bg-base-100 overflow-hidden border'>
           <div
             className='divide-base-200 divide-y'

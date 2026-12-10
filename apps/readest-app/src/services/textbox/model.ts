@@ -21,6 +21,11 @@ export interface TextboxBox {
   h?: number;
   /** Font size as a fraction of the page width. */
   fontSize: number;
+  /**
+   * The box is drawn on a backing in the page's color, so text over print
+   * stays readable. Stored only when on; absent (the default) is transparent.
+   */
+  bg?: true;
 }
 
 export type TextboxSize = 'small' | 'medium' | 'large';

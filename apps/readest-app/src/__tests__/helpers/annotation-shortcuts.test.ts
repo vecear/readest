@@ -64,4 +64,15 @@ describe('annotation shortcuts', () => {
     const annotations = sections.find((s) => s.section === 'Annotations');
     expect(annotations?.items.map((i) => i.description)).toContain('Add Text Box');
   });
+
+  it('say when a selection-only key applies, since the reader uses those keys too', () => {
+    const shortcuts = getDefaultShortcuts() as unknown as Record<string, { description: string }>;
+    expect([...CONTEXTUAL].map((action) => shortcuts[action]!.description)).toEqual([
+      'Delete Annotation (When Selected)',
+      'Move Annotation (When Selected)',
+      'Increase Text Box Font Size (When Selected)',
+      'Decrease Text Box Font Size (When Selected)',
+      'Edit Text Box (When Selected)',
+    ]);
+  });
 });

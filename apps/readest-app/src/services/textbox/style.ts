@@ -51,18 +51,50 @@ export const pageWidthFromViewport = (content: string | null | undefined): numbe
 
 export const DEFAULT_TEXTBOX_COLOR = '#e11d48';
 
-/** Text colors offered in the toolbar, all readable on a white page. */
+/**
+ * Text colors offered in the toolbar, each at least 4.5:1 on a white page so
+ * small text stays readable. Boxes store their color as hex, so ones saved in
+ * an older shade keep it.
+ */
 export const TEXTBOX_COLORS = [
   '#1a1a1a', // black
   '#4b5563', // dark gray
   DEFAULT_TEXTBOX_COLOR, // red
   '#9f1239', // dark red
-  '#ea580c', // orange
-  '#ca8a04', // dark yellow
-  '#16a34a', // green
-  '#0891b2', // cyan
+  '#c2410c', // orange
+  '#a16207', // dark yellow
+  '#15803d', // green
+  '#0e7490', // cyan
   '#2563eb', // blue
   '#1e3a8a', // dark blue
   '#7c3aed', // purple
   '#db2777', // pink
 ] as const;
+
+/** Each offered color's name (an English translation key), for its button label. */
+export const TEXTBOX_COLOR_NAMES: Record<string, string> = {
+  '#1a1a1a': 'Black',
+  '#4b5563': 'Dark Gray',
+  [DEFAULT_TEXTBOX_COLOR]: 'Red',
+  '#9f1239': 'Dark Red',
+  '#c2410c': 'Orange',
+  '#a16207': 'Dark Yellow',
+  '#15803d': 'Green',
+  '#0e7490': 'Cyan',
+  '#2563eb': 'Blue',
+  '#1e3a8a': 'Dark Blue',
+  '#7c3aed': 'Violet',
+  '#db2777': 'Pink',
+};
+
+/** What black-and-white e-ink writes in: it shows no colors to pick from. */
+export const EINK_TEXTBOX_COLOR = '#1a1a1a';
+
+/** The color new boxes take: the saved choice, or near black on B&W e-ink. */
+export const textboxColorFor = (
+  saved: string | null | undefined,
+  view: { isEink?: boolean; isColorEink?: boolean },
+): string => {
+  if (view.isEink && !view.isColorEink) return EINK_TEXTBOX_COLOR;
+  return saved || DEFAULT_TEXTBOX_COLOR;
+};

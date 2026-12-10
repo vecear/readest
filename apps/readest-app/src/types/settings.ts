@@ -106,6 +106,8 @@ export interface ReadSettings {
   /** Text color and font size (pt) for new text boxes, remembered per install. */
   textboxColor: string;
   textboxFontPt: number;
+  /** New text boxes are drawn on a backing in the page's color (off: transparent). */
+  textboxBackground: boolean;
 }
 
 export interface KOSyncSettings {

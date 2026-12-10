@@ -402,3 +402,80 @@ describe('HandwritingService cancelled input', () => {
     expect(editor.strokes('pdf:1')[0]!.points).toEqual([[0.1, 0.1, 0.8]]);
   });
 });
+
+describe('HandwritingService eraser gesture', () => {
+  it('undoes one eraser drag as a single step, however many batches it spans', () => {
+    const editor = new HandwritingEditor();
+    for (const [id, x] of [
+      ['a', 0.2],
+      ['b', 0.5],
+      ['c', 0.8],
+    ] as const) {
+      editor.addStroke('pdf:1', {
+        id,
+        color: '#000',
+        width: 0.004,
+        points: [
+          [x, 0.1],
+          [x, 0.9],
+        ],
+      });
+    }
+    const service = new HandwritingService(editor, 'pdf:1', rect);
+    const input = service as unknown as {
+      onBatch: (points: InkPoint[], kind: string, erase: boolean) => void;
+    };
+    input.onBatch([[0.1, 0.5]], 'move', true);
+    input.onBatch([[0.35, 0.5]], 'move', true);
+    input.onBatch([[0.65, 0.5]], 'move', true);
+    input.onBatch([[0.9, 0.5]], 'end', true);
+    expect(editor.strokes('pdf:1')).toEqual([]);
+
+    service.undo();
+    expect(editor.strokes('pdf:1').map((s) => s.id)).toEqual(['a', 'b', 'c']);
+    service.redo();
+    expect(editor.strokes('pdf:1')).toEqual([]);
+  });
+
+  it('starts a new step for the next eraser drag, and after a cancelled one', () => {
+    const editor = new HandwritingEditor();
+    for (const [id, x] of [
+      ['a', 0.2],
+      ['b', 0.8],
+    ] as const) {
+      editor.addStroke('pdf:1', {
+        id,
+        color: '#000',
+        width: 0.004,
+        points: [
+          [x, 0.1],
+          [x, 0.9],
+        ],
+      });
+    }
+    const service = new HandwritingService(editor, 'pdf:1', rect);
+    const input = service as unknown as {
+      onBatch: (points: InkPoint[], kind: string, erase: boolean) => void;
+    };
+    input.onBatch(
+      [
+        [0.1, 0.5],
+        [0.3, 0.5],
+      ],
+      'move',
+      true,
+    );
+    input.onBatch([], 'cancel', true);
+    input.onBatch(
+      [
+        [0.7, 0.5],
+        [0.9, 0.5],
+      ],
+      'end',
+      true,
+    );
+    expect(editor.strokes('pdf:1')).toEqual([]);
+    service.undo();
+    expect(editor.strokes('pdf:1').map((s) => s.id)).toEqual(['b']);
+  });
+});

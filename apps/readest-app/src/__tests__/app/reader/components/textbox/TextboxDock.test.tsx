@@ -5,7 +5,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { HandwritingDock } from '@/app/reader/components/handwriting/HandwritingBars';
 import { TEXTBOX_COLORS, TEXTBOX_FONT_PTS } from '@/services/textbox/style';
 
-vi.mock('@/hooks/useTranslation', () => ({ useTranslation: () => (key: string) => key }));
+vi.mock('@/hooks/useTranslation', () => ({
+  useTranslation: () => (key: string, params?: Record<string, string>) =>
+    key.replace(/\{\{(\w+)\}\}/g, (_m, name: string) => params?.[name] ?? ''),
+}));
+
+// Swatches are named by color now ("Text Color: Red"), not all "Text Color".
+const TEXT_COLOR = /^Text Color: /;
 vi.mock('@/hooks/useResponsiveSize', () => ({ useResponsiveSize: (n: number) => n }));
 vi.mock('@/store/settingsStore', () => ({
   useSettingsStore: () => ({ settings: { globalViewSettings: { isEink: false } } }),
@@ -79,7 +85,7 @@ describe('text tool in the drawing dock', () => {
 
   it('opens twelve text colors and a custom color from the active Text tool', () => {
     const text = openTextOptions();
-    const swatches = screen.getAllByRole('button', { name: 'Text Color' });
+    const swatches = screen.getAllByRole('button', { name: TEXT_COLOR });
     expect(swatches.length).toBeGreaterThanOrEqual(12);
     expect(swatches).toHaveLength(TEXTBOX_COLORS.length);
     expect(screen.queryByRole('slider', { name: 'Pen Size' })).toBeNull();
@@ -100,7 +106,7 @@ describe('text tool in the drawing dock', () => {
 
   it('marks a color off the palette as the custom color', () => {
     openTextOptions({ ...textProps(), textColor: '#336699' });
-    const swatches = screen.getAllByRole('button', { name: 'Text Color' });
+    const swatches = screen.getAllByRole('button', { name: TEXT_COLOR });
     expect(swatches.some((s) => s.getAttribute('aria-pressed') === 'true')).toBe(false);
     const custom = screen.getByLabelText('Custom Color') as HTMLInputElement;
     expect(custom.value).toBe('#336699');
@@ -143,7 +149,50 @@ describe('text tool in the drawing dock', () => {
     const panel = screen.getByTestId('handwriting-options');
     // Bounded by the viewport, so 360 px wide screens don't clip it.
     expect(panel.className).toMatch(/max-w-\[calc\(100vw-1\.5rem\)\]/);
-    const grid = screen.getAllByRole('button', { name: 'Text Color' })[0]!.parentElement!;
+    const grid = screen.getAllByRole('button', { name: TEXT_COLOR })[0]!.parentElement!;
     expect(grid.className).toMatch(/grid-cols-7/);
+  });
+
+  it('names each text swatch by its color, with a ring that shows on a dark panel', () => {
+    openTextOptions();
+    const red = screen.getByRole('button', { name: 'Text Color: Red' });
+    expect(red.getAttribute('aria-pressed')).toBe('true');
+    expect(red.getAttribute('title')).toBe('Red');
+    for (const swatch of screen.getAllByRole('button', { name: TEXT_COLOR })) {
+      expect(swatch.className).toContain('ring-1');
+      expect(swatch.className).toContain('ring-base-content/30');
+    }
+    const custom = screen.getByLabelText('Custom Color').closest('label')!;
+    expect(custom.className).toContain('ring-1');
+  });
+
+  it('keeps the options open after a color is chosen, like the size controls', () => {
+    // Choosing a color used to close the panel (U19).
+    const text = openTextOptions();
+    fireEvent.click(screen.getByRole('button', { name: 'Text Color: Blue' }));
+    expect(text.onSelectTextColor).toHaveBeenCalledWith('#2563eb');
+    expect(screen.getByTestId('handwriting-options')).toBeTruthy();
+  });
+});
+
+describe('text backing switch in the style panel', () => {
+  it('shows the switch off by default and turns the backing on', () => {
+    const text = { ...textProps(), onSelectTextBg: vi.fn() };
+    openTextOptions(text);
+    const toggle = screen.getByRole('checkbox', { name: 'Text Background' }) as HTMLInputElement;
+    expect(toggle.checked).toBe(false);
+    fireEvent.click(toggle);
+    expect(text.onSelectTextBg).toHaveBeenCalledWith(true);
+    // The panel stays open, as for colors and sizes.
+    expect(screen.getByTestId('handwriting-options')).toBeTruthy();
+  });
+
+  it('shows the backing of the current style and turns it off', () => {
+    const text = { ...textProps(), textBg: true, onSelectTextBg: vi.fn() };
+    openTextOptions(text);
+    const toggle = screen.getByRole('checkbox', { name: 'Text Background' }) as HTMLInputElement;
+    expect(toggle.checked).toBe(true);
+    fireEvent.click(toggle);
+    expect(text.onSelectTextBg).toHaveBeenCalledWith(false);
   });
 });

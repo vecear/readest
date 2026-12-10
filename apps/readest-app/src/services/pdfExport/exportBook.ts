@@ -59,10 +59,11 @@ export const exportAnnotatedPdf = async ({
       bytes.byteOffset,
       bytes.byteOffset + bytes.byteLength,
     ) as ArrayBuffer;
-    const saved = await appService.saveFile(annotatedPdfFilename(book), buffer, {
+    const filename = annotatedPdfFilename(book);
+    const saved = await appService.saveFile(filename, buffer, {
       mimeType: 'application/pdf',
     });
-    if (saved) toast('info', _('Exported successfully'));
+    if (saved) toast('info', _('Exported: {{name}}', { name: filename }));
     else toast('warning', _('The annotated PDF was not saved.'));
     return saved;
   } catch (error) {

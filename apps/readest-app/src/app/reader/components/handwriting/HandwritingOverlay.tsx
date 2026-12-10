@@ -155,6 +155,7 @@ const HandwritingOverlay: React.FC<HandwritingOverlayProps> = ({ bookKey, gridIn
           origin={hw.cellRect}
           movable={!!hw.strokeMovable}
           onMove={desk.ink.nudge}
+          onDelete={desk.ink.deleteSelected}
         />
       )}
       {fixedLayout && (
@@ -197,6 +198,11 @@ const HandwritingOverlay: React.FC<HandwritingOverlayProps> = ({ bookKey, gridIn
           onSelectTextPt={(pt) => {
             textStyle.setPt(pt);
             textboxRef.current?.restyle({ pt });
+          }}
+          textBg={!!shownTextStyle.bg}
+          onSelectTextBg={(bg) => {
+            textStyle.setBg(bg);
+            textboxRef.current?.restyle({ bg });
           }}
           openOptions={optionsRequested && textActive}
           onOptionsOpened={onOptionsOpened}

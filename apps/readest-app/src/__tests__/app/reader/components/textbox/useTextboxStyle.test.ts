@@ -6,7 +6,10 @@ import { useTextboxStyle } from '@/app/reader/components/textbox/useTextboxStyle
 import { DEFAULT_TEXTBOX_COLOR, DEFAULT_TEXTBOX_PT } from '@/services/textbox/style';
 
 const m = vi.hoisted(() => ({
-  settings: { globalReadSettings: {} as Record<string, unknown> },
+  settings: { globalReadSettings: {} } as {
+    globalReadSettings: Record<string, unknown>;
+    globalViewSettings?: Record<string, unknown>;
+  },
   saveSysSettings: vi.fn(),
 }));
 
@@ -53,5 +56,40 @@ describe('useTextboxStyle', () => {
     m.settings.globalReadSettings = { textboxFontPt: 13.4 };
     const { result } = renderHook(() => useTextboxStyle());
     expect(result.current.style.pt).toBe(14);
+  });
+
+  it('starts with no background and keeps a saved one', () => {
+    const { result } = renderHook(() => useTextboxStyle());
+    expect(result.current.style.bg).toBeUndefined();
+    m.settings.globalReadSettings = { textboxBackground: true };
+    const { result: saved } = renderHook(() => useTextboxStyle());
+    expect(saved.current.style.bg).toBe(true);
+  });
+
+  it('saves the background choice into the read settings', () => {
+    const { result } = renderHook(() => useTextboxStyle());
+    act(() => result.current.setBg(true));
+    expect(m.saveSysSettings).toHaveBeenLastCalledWith({ env: 'test' }, 'globalReadSettings', {
+      handwritingColor: '#1a1a1a',
+      textboxBackground: true,
+    });
+  });
+
+  it('writes new boxes near black on black-and-white e-ink only', () => {
+    m.settings = {
+      globalReadSettings: { textboxColor: '#2563eb' },
+      globalViewSettings: { isEink: true, isColorEink: false },
+    };
+    expect(renderHook(() => useTextboxStyle()).result.current.style.color).toBe('#1a1a1a');
+    m.settings = {
+      globalReadSettings: { textboxColor: '#2563eb' },
+      globalViewSettings: { isEink: true, isColorEink: true },
+    };
+    expect(renderHook(() => useTextboxStyle()).result.current.style.color).toBe('#2563eb');
+    m.settings = {
+      globalReadSettings: { textboxColor: '#2563eb' },
+      globalViewSettings: { isEink: false },
+    };
+    expect(renderHook(() => useTextboxStyle()).result.current.style.color).toBe('#2563eb');
   });
 });

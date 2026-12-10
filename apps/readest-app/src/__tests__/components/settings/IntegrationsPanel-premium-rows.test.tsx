@@ -87,6 +87,19 @@ describe('IntegrationsPanel premium cloud-sync rows', () => {
   });
 });
 
+// Text boxes skip Readest Cloud (see src/services/textbox/cloudSync.ts), so the
+// cloud sync section says where they do sync.
+describe('IntegrationsPanel cloud sync text box note', () => {
+  it('tells the reader that text boxes sync only through file sync services', () => {
+    render(<IntegrationsPanel />);
+    expect(
+      screen.getByText(
+        'Text boxes sync only through file sync services such as Google Drive, not through Readest Cloud.',
+      ),
+    ).toBeTruthy();
+  });
+});
+
 describe('IntegrationsPanel premium cloud-sync rows in the personal fork', () => {
   it('shows the Premium badge on the official build', () => {
     auth.user = { id: 'u1' };

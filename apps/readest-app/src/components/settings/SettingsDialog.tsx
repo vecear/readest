@@ -628,7 +628,7 @@ const SettingsDialog: React.FC<{ bookKey: string }> = ({ bookKey }) => {
             />
           )}
           {activePanel === 'Shortcuts' && (
-            <KeyboardShortcutsSettings onBack={() => setActivePanel('Control')} />
+            <KeyboardShortcutsSettings onBack={() => setActivePanel('Control')} standalone />
           )}
           {activePanel === 'AI' && <AIPanel />}
           {activePanel === 'Integrations' && <IntegrationsPanel />}

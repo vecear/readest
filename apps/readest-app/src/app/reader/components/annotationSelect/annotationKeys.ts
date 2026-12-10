@@ -1,4 +1,5 @@
 import type { KeyActionHandlers } from '@/hooks/useShortcuts';
+import type { ShortcutEventLike } from '@/utils/shortcutKeys';
 import type { InkTool } from '@/services/handwriting/model';
 import type { TextboxKeyActions } from '../textbox/useTextboxKeys';
 
@@ -39,6 +40,8 @@ export interface AnnotationKeyContext {
   closeTools: () => boolean;
   /** A dialog, menu or popup is up, which Escape belongs to. */
   overlayOpen: () => boolean;
+  /** Closes the dock's Style panel if it is open; false when it wasn't. */
+  closeToolOptions: () => boolean;
   exportPdf: () => boolean;
 }
 
@@ -140,8 +143,10 @@ export const createAnnotationKeyHandlers = (ctx: AnnotationKeyContext): KeyActio
     onExportAnnotatedPdf: handle(() => ctx.exportPdf()),
     // Escape ends in plain reading: it drops a selection and closes the tool
     // in one press (an open text box is ended by its own field first).
+    // An open Style panel closes first, the tool on the next press.
     onEscape: handle(() => {
       if (ctx.overlayOpen()) return false;
+      if (ctx.closeToolOptions()) return true;
       const textCleared = ctx.text()?.clearSelection() ?? false;
       const inkCleared = ctx.ink.clearSelection();
       const closed = ctx.closeTools();
@@ -149,3 +154,21 @@ export const createAnnotationKeyHandlers = (ctx: AnnotationKeyContext): KeyActio
     }),
   };
 };
+
+/**
+ * With the text tool on, a letter typed where no box is open would reach the
+ * reader's single-letter shortcuts (T starts reading aloud, H/L/J/K turn the
+ * page). This claims those keys, Shift held or not; arrows, paging, Escape,
+ * Space and keys with Ctrl, Alt or Cmd keep their reader meaning.
+ */
+export const createTextModeKeyGuard =
+  (ctx: AnnotationKeyContext) =>
+  (key: ShortcutEventLike, event?: ShortcutEvent): boolean => {
+    if (!ctx.enabled() || !(ctx.drawing() && ctx.textMode())) return false;
+    if (key.ctrlKey || key.altKey || key.metaKey) return false;
+    if (!/^\p{L}$/u.test(key.key)) return false;
+    if (event instanceof KeyboardEvent && event.isComposing) return false;
+    if (ctx.overlayOpen()) return false;
+    if (event instanceof KeyboardEvent) event.stopImmediatePropagation();
+    return true;
+  };

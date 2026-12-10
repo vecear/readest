@@ -422,7 +422,7 @@ const DEFAULT_SHORTCUTS = {
   },
   onDeleteAnnotation: {
     keys: ['Delete', 'Backspace'],
-    description: _('Delete Selected Annotation'),
+    description: _('Delete Annotation (When Selected)'),
     section: 'Annotations',
   },
   onNudgeAnnotation: {
@@ -436,22 +436,22 @@ const DEFAULT_SHORTCUTS = {
       'shift+ArrowUp',
       'shift+ArrowDown',
     ],
-    description: _('Move Selected Annotation'),
+    description: _('Move Annotation (When Selected)'),
     section: 'Annotations',
   },
   onIncreaseTextSize: {
     keys: ['ctrl+]', 'cmd+]'],
-    description: _('Increase Font Size'),
+    description: _('Increase Text Box Font Size (When Selected)'),
     section: 'Annotations',
   },
   onDecreaseTextSize: {
     keys: ['ctrl+[', 'cmd+['],
-    description: _('Decrease Font Size'),
+    description: _('Decrease Text Box Font Size (When Selected)'),
     section: 'Annotations',
   },
   onEditTextBox: {
     keys: ['F2', 'Enter'],
-    description: _('Edit Selected Text Box'),
+    description: _('Edit Text Box (When Selected)'),
     section: 'Annotations',
   },
   onSaveDrawing: {

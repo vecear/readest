@@ -65,6 +65,8 @@ const touches = (stroke: InkStroke, placed: InkPoint[][], pathSegs: Seg[], radiu
 export class HandwritingEditor {
   private pages = new Map<string, PageState>();
   private listeners = new Set<() => void>();
+  /** Pages already snapshotted in the open edit group; null with none open. */
+  private group: Set<string> | null = null;
 
   constructor(pages?: Record<string, InkPage>) {
     for (const [key, page] of Object.entries(pages ?? {})) {
@@ -128,6 +130,18 @@ export class HandwritingEditor {
     if (this.strokes(page).length > 0) this.commit(page, []);
   }
 
+  /**
+   * Opens an edit group: every edit until endGroup undoes as one step per page
+   * (one eraser drag, however many pointer batches it spans).
+   */
+  beginGroup() {
+    this.group = new Set();
+  }
+
+  endGroup() {
+    this.group = null;
+  }
+
   undo(page: string) {
     const state = this.pages.get(page);
     const prev = state?.undo.pop();
@@ -150,7 +164,8 @@ export class HandwritingEditor {
 
   private commit(page: string, strokes: InkStroke[]) {
     const state = this.pages.get(page) ?? { strokes: [], undo: [], redo: [], updatedAt: 0 };
-    state.undo.push(state.strokes);
+    if (!this.group?.has(page)) state.undo.push(state.strokes);
+    this.group?.add(page);
     state.redo = [];
     state.strokes = strokes;
     state.updatedAt = Date.now();

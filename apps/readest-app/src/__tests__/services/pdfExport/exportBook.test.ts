@@ -13,7 +13,10 @@ import type { Book } from '@/types/book';
 import { fakeRasterize, textbox } from './fixtures';
 
 const book = { hash: 'h', title: '內科學: 感染', format: 'PDF' } as Book;
-const _ = (key: string) => key;
+const _ = (key: string, params?: Record<string, string | number>) =>
+  key.replace(/\{\{(\w+)\}\}/g, (m: string, name: string) =>
+    params?.[name] !== undefined ? String(params[name]) : m,
+  );
 
 const pdfFile = async () => {
   const doc = await PDFDocument.create();
@@ -52,7 +55,10 @@ describe('exportAnnotatedPdf', () => {
     expect(options).toEqual({ mimeType: 'application/pdf' });
     const saved = await PDFDocument.load(data as ArrayBuffer);
     expect(saved.getPage(0).node.Annots()?.size()).toBe(1);
-    expect(toasts.mock.calls.at(-1)![1]).toMatchObject({ message: 'Exported successfully' });
+    // The success toast names the file, so the reader knows what to look for.
+    expect(toasts.mock.calls.at(-1)![1]).toMatchObject({
+      message: 'Exported: 內科學_ 感染 (annotated).pdf',
+    });
   });
 
   it('reports a failure instead of throwing', async () => {

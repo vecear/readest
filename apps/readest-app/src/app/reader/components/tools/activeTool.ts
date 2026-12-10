@@ -137,3 +137,15 @@ export const isOverlayOpen = (doc: Document = document): boolean => {
     return rect.bottom > 0 && rect.right > 0;
   });
 };
+
+/**
+ * Closes the drawing dock's Style panel (colors, sizes) when it is open, by
+ * its own toggle so the dock's state stays in step. False when none was open.
+ */
+export const closeToolOptions = (doc: Document = document): boolean => {
+  const panel = doc.querySelector('[data-testid="handwriting-options"]');
+  const toggle = panel?.parentElement?.querySelector<HTMLElement>('button[aria-expanded="true"]');
+  if (!toggle) return false;
+  toggle.click();
+  return true;
+};

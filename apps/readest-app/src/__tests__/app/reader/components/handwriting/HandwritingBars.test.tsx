@@ -22,6 +22,9 @@ vi.mock('@/store/settingsStore', () => ({
   useSettingsStore: () => ({ settings: { globalViewSettings: { isEink: false } } }),
 }));
 
+// Swatches are named by color now ("Ink Color: Black"), not all "Ink Color".
+const INK_COLOR = /^Ink Color: /;
+
 afterEach(() => {
   cleanup();
   h.dispatch.mockClear();
@@ -113,7 +116,7 @@ describe('drawing bars', () => {
     expect(line.getAttribute('aria-pressed')).toBe('true');
     expect(screen.getByRole('button', { name: 'Pen' }).getAttribute('aria-pressed')).toBe('false');
     fireEvent.click(screen.getByRole('button', { name: 'Style' }));
-    expect(screen.getAllByRole('button', { name: 'Ink Color' })).toHaveLength(
+    expect(screen.getAllByRole('button', { name: INK_COLOR })).toHaveLength(
       HANDWRITING_COLORS.length,
     );
   });
@@ -127,14 +130,14 @@ describe('drawing bars', () => {
   it('opens the active tool options with its own palette from the Style button', () => {
     render(<HandwritingDock {...dockProps()} />);
     fireEvent.click(screen.getByRole('button', { name: 'Style' }));
-    expect(screen.getAllByRole('button', { name: 'Ink Color' })).toHaveLength(
+    expect(screen.getAllByRole('button', { name: INK_COLOR })).toHaveLength(
       HANDWRITING_COLORS.length,
     );
     cleanup();
 
     render(<HandwritingDock {...dockProps()} tool='marker' penColor={MARKER_COLORS[0]} />);
     fireEvent.click(screen.getByRole('button', { name: 'Style' }));
-    const swatches = screen.getAllByRole('button', { name: 'Ink Color' });
+    const swatches = screen.getAllByRole('button', { name: INK_COLOR });
     expect(swatches).toHaveLength(MARKER_COLORS.length);
     expect(swatches[0]!.getAttribute('aria-pressed')).toBe('true');
   });
@@ -146,7 +149,7 @@ describe('drawing bars', () => {
     expect(pen.getAttribute('aria-pressed')).toBe('true');
     fireEvent.click(pen);
     expect(props.onSelectTool).toHaveBeenCalledWith('pen');
-    expect(screen.queryByRole('button', { name: 'Ink Color' })).toBeNull();
+    expect(screen.queryByRole('button', { name: INK_COLOR })).toBeNull();
   });
 
   it('hands a press on the text tool in use to the reader as well', () => {
@@ -214,5 +217,109 @@ describe('drawing bars', () => {
     fireEvent.change(slider, { target: { value: '0.001' } });
     expect(props.onSelectWidth).toHaveBeenCalledWith(0.001);
     expect(screen.getByRole('slider', { name: 'Pen Size' })).toBeTruthy();
+  });
+
+  it('names each ink swatch by its color, with a ring that shows on a dark panel', () => {
+    render(<HandwritingDock {...dockProps()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Style' }));
+    const black = screen.getByRole('button', { name: 'Ink Color: Black' });
+    expect(black.getAttribute('aria-pressed')).toBe('true');
+    expect(black.className).toContain('ring-1');
+    expect(black.className).toContain('ring-base-content/30');
+  });
+
+  it('keeps the options open after a color is chosen, to go on adjusting', () => {
+    // Choosing a color used to close the panel, unlike the size controls (U19).
+    const props = dockProps();
+    render(<HandwritingDock {...props} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Style' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ink Color: Blue' }));
+    expect(props.onSelectColor).toHaveBeenCalledWith(HANDWRITING_COLORS[1]);
+    expect(screen.getByTestId('handwriting-options')).toBeTruthy();
+  });
+
+  it('closes the options on a press outside them or on Style again', () => {
+    render(<HandwritingDock {...dockProps()} />);
+    const style = screen.getByRole('button', { name: 'Style' });
+    fireEvent.click(style);
+    fireEvent.pointerDown(screen.getByRole('slider', { name: 'Pen Size' }));
+    expect(screen.getByTestId('handwriting-options')).toBeTruthy();
+    fireEvent.pointerDown(document.body);
+    expect(screen.queryByTestId('handwriting-options')).toBeNull();
+    fireEvent.click(style);
+    fireEvent.pointerDown(style);
+    fireEvent.click(style);
+    expect(screen.queryByTestId('handwriting-options')).toBeNull();
+  });
+
+  it('offers a custom ink color, applied once picked', () => {
+    const props = dockProps();
+    render(<HandwritingDock {...props} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Style' }));
+    const custom = screen.getByLabelText('Custom Color') as HTMLInputElement;
+    expect(custom.type).toBe('color');
+    fireEvent.change(custom, { target: { value: '#336699' } });
+    expect(props.onSelectColor).toHaveBeenCalledWith('#336699');
+  });
+
+  it('marks an ink off the palette as the custom color', () => {
+    render(<HandwritingDock {...dockProps()} penColor='#336699' />);
+    fireEvent.click(screen.getByRole('button', { name: 'Style' }));
+    const swatches = screen.getAllByRole('button', { name: INK_COLOR });
+    expect(swatches.some((s) => s.getAttribute('aria-pressed') === 'true')).toBe(false);
+    const custom = screen.getByLabelText('Custom Color') as HTMLInputElement;
+    expect(custom.closest('[data-selected]')?.getAttribute('data-selected')).toBe('true');
+  });
+
+  it('previews the pen width and color beside the slider', () => {
+    const { rerender } = render(<HandwritingDock {...dockProps()} penColor='#1f6feb' />);
+    fireEvent.click(screen.getByRole('button', { name: 'Style' }));
+    const preview = () => screen.getByTestId('pen-width-preview');
+    const thin = parseFloat(preview().style.height);
+    expect(preview().style.backgroundColor).toBeTruthy();
+    rerender(<HandwritingDock {...dockProps()} penColor='#1f6feb' penWidth={0.016} />);
+    expect(parseFloat(preview().style.height)).toBeGreaterThan(thin);
+  });
+
+  it('gives a finger a 32 px slider', () => {
+    render(<HandwritingDock {...dockProps()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Style' }));
+    expect(screen.getByRole('slider', { name: 'Pen Size' }).className).toContain(
+      'pointer-coarse:[--range-thumb-size:2rem]',
+    );
+  });
+
+  it('drops the paging buttons on a phone, where the page swipes', () => {
+    render(<HandwritingDock {...dockProps()} textAvailable />);
+    const paging = screen.getByTestId('dock-paging');
+    expect(paging.className).toContain('max-[399px]:hidden');
+    expect(paging.contains(screen.getByRole('button', { name: 'Previous Page' }))).toBe(true);
+    expect(paging.contains(screen.getByRole('button', { name: 'Next Page' }))).toBe(true);
+    expect(paging.contains(screen.getByRole('button', { name: 'Save' }))).toBe(false);
+  });
+
+  it('keeps Undo and Redo out of the scrolling tools, always on screen', () => {
+    render(<HandwritingDock {...dockProps()} textAvailable />);
+    const tools = screen.getByRole('button', { name: 'Pen' }).parentElement!;
+    expect(tools.contains(screen.getByRole('button', { name: 'Undo' }))).toBe(false);
+    expect(tools.contains(screen.getByRole('button', { name: 'Redo' }))).toBe(false);
+    expect(tools.contains(screen.getByRole('button', { name: 'Eraser' }))).toBe(true);
+    const history = screen.getByTestId('dock-history');
+    expect(history.parentElement!.className).toContain('shrink-0');
+  });
+
+  it('fades the end of the tool row while tools are scrolled out of sight', () => {
+    render(<HandwritingDock {...dockProps()} textAvailable />);
+    const tools = screen.getByRole('button', { name: 'Pen' }).parentElement!;
+    expect(screen.queryByTestId('dock-fade-after')).toBeNull();
+    Object.defineProperty(tools, 'scrollWidth', { configurable: true, value: 312 });
+    Object.defineProperty(tools, 'clientWidth', { configurable: true, value: 176 });
+    fireEvent.scroll(tools);
+    expect(screen.getByTestId('dock-fade-after')).toBeTruthy();
+    expect(screen.queryByTestId('dock-fade-before')).toBeNull();
+    Object.defineProperty(tools, 'scrollLeft', { configurable: true, value: 136 });
+    fireEvent.scroll(tools);
+    expect(screen.getByTestId('dock-fade-before')).toBeTruthy();
+    expect(screen.queryByTestId('dock-fade-after')).toBeNull();
   });
 });

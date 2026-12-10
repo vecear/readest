@@ -30,7 +30,7 @@ describe('getReadestCloudRowStatus', () => {
 
   test('reports active when checked', () => {
     expect(getReadestCloudRowStatus(_, { signedIn: true, planLoading: false, enabled: true })).toBe(
-      'Active',
+      'In Use',
     );
   });
 });
@@ -86,7 +86,7 @@ describe('getThirdPartyRowStatus', () => {
   });
 
   test('healthy active state', () => {
-    expect(getThirdPartyRowStatus(_, base)).toBe('Active');
+    expect(getThirdPartyRowStatus(_, base)).toBe('In Use');
   });
 });
 
@@ -107,7 +107,7 @@ describe('getThirdPartyRowStatus: book file coverage', () => {
   });
 
   test('stays plain Active when another provider holds the book files', () => {
-    expect(getThirdPartyRowStatus(_, { ...base, booksBackedUpElsewhere: true })).toBe('Active');
+    expect(getThirdPartyRowStatus(_, { ...base, booksBackedUpElsewhere: true })).toBe('In Use');
   });
 });
 

@@ -79,6 +79,10 @@ const HeaderBar: React.FC<HeaderBarProps> = ({
   const uiRtl = getDirFromUILanguage() === 'rtl';
   const isTopLeftPanelVisible = uiRtl ? isNotebookVisible : isSideBarVisible;
   const { getView, getViewSettings, setHoveredBookKey } = useReaderStore();
+  // The text or drawing tool is on: the hover strip lets clicks through to the
+  // page, whose top margin is a common place for notes.
+  const annotationToolOn =
+    useReaderStore((state) => state.viewStates?.[bookKey]?.drawingEnabled) === true;
   const viewSettings = getViewSettings(bookKey);
   const bookData = useBookData(bookKey);
   // Readest Cloud's per-book stamps. Includes the PUSH stamps so this agrees
@@ -222,7 +226,9 @@ const HeaderBar: React.FC<HeaderBarProps> = ({
         tabIndex={-1}
         className={clsx(
           'absolute top-0 z-10 w-full',
-          isMobile || pointerInDoc ? 'pointer-events-none' : 'pointer-events-auto',
+          isMobile || pointerInDoc || annotationToolOn
+            ? 'pointer-events-none'
+            : 'pointer-events-auto',
         )}
         style={{ height: `${triggerHeight}px` }}
         onClick={() => setHoveredBookKey(bookKey)}

@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
   activeTool,
+  closeToolOptions,
   createToolSwitch,
   exclusionStep,
   isOverlayOpen,
@@ -174,6 +175,37 @@ describe('isOverlayOpen', () => {
     expect(isOverlayOpen()).toBe(true);
     document.body.innerHTML = '<details class="dropdown"></details>';
     expect(isOverlayOpen()).toBe(false);
+  });
+});
+
+describe('closeToolOptions', () => {
+  afterEach(() => {
+    document.body.innerHTML = '';
+  });
+
+  it("closes the dock's open Style panel through its own button", () => {
+    document.body.innerHTML = `
+      <div class="bar">
+        <div data-testid="handwriting-options"></div>
+        <button aria-expanded="false" id="other"></button>
+        <button aria-expanded="true" id="style"></button>
+      </div>`;
+    const clicked: string[] = [];
+    document.querySelectorAll('button').forEach((b) =>
+      b.addEventListener('click', () => {
+        clicked.push(b.id);
+        if (b.id === 'style')
+          document.querySelector('[data-testid="handwriting-options"]')!.remove();
+      }),
+    );
+    expect(closeToolOptions()).toBe(true);
+    expect(clicked).toEqual(['style']);
+    expect(closeToolOptions()).toBe(false);
+  });
+
+  it('does nothing with the panel closed', () => {
+    document.body.innerHTML = '<div><button aria-expanded="false"></button></div>';
+    expect(closeToolOptions()).toBe(false);
   });
 });
 

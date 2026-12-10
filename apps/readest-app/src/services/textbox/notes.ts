@@ -31,6 +31,7 @@ const fitBox = (box: TextboxBox): TextboxBox => {
     w: Math.min(round(w), round(1 - left)),
     ...(finite(box.h) && box.h > 0 && { h: Math.max(round(Math.min(box.h, 1)), MIN_HEIGHT) }),
     fontSize,
+    ...(box.bg === true && { bg: true as const }),
   };
 };
 
@@ -46,7 +47,8 @@ export const isTextboxNote = (note: BookNote): note is TextboxNote => {
     finite(box.y) &&
     finite(box.w) &&
     finite(box.fontSize) &&
-    (box.h === undefined || (finite(box.h) && box.h > 0))
+    (box.h === undefined || (finite(box.h) && box.h > 0)) &&
+    (box.bg === undefined || typeof box.bg === 'boolean')
   );
 };
 
@@ -60,6 +62,8 @@ export interface NewTextbox {
   fontSize: number;
   color: string;
   text: string;
+  /** Draws the box on a backing in the page's color (see TextboxBox.bg). */
+  bg?: boolean;
   /** CFI of the page's section, so the sidebar can go to it. */
   cfi: string;
   now?: number;
@@ -74,6 +78,7 @@ export const createTextboxNote = ({
   fontSize,
   color,
   text,
+  bg,
   cfi,
   now = Date.now(),
 }: NewTextbox): TextboxNote => ({
@@ -83,7 +88,7 @@ export const createTextboxNote = ({
   page: page + 1,
   color,
   note: text,
-  box: fitBox({ page, x, y, w, fontSize }),
+  box: fitBox({ page, x, y, w, fontSize, ...(bg && { bg: true }) }),
   createdAt: now,
   updatedAt: now,
 });
@@ -100,11 +105,13 @@ export interface TextboxPatch {
   h?: number;
   fontSize?: number;
   color?: string;
+  /** Turns the box's backing on or off (see TextboxBox.bg). */
+  bg?: boolean;
 }
 
 export const updateTextboxNote = (
   note: TextboxNote,
-  { text, color, cfi, ...geometry }: TextboxPatch,
+  { text, color, cfi, bg, ...geometry }: TextboxPatch,
   now = Date.now(),
 ): TextboxNote => ({
   ...note,
@@ -112,7 +119,12 @@ export const updateTextboxNote = (
   cfi: cfi ?? note.cfi,
   note: text ?? note.note,
   color: color ?? note.color,
-  box: fitBox({ ...note.box, ...geometry, page: geometry.page ?? note.box.page }),
+  box: fitBox({
+    ...note.box,
+    ...geometry,
+    page: geometry.page ?? note.box.page,
+    ...(bg !== undefined && { bg: bg ? true : undefined }),
+  }),
   updatedAt: nextBooknoteStamp(note, now),
 });
 

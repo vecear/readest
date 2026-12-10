@@ -6,6 +6,8 @@ import { useInkSelection } from '@/app/reader/components/annotationSelect/useInk
 import InkSelectionOutline from '@/app/reader/components/annotationSelect/InkSelectionOutline';
 import { eventDispatcher } from '@/utils/event';
 
+vi.mock('@/hooks/useTranslation', () => ({ useTranslation: () => (key: string) => key }));
+
 const bounds = { left: 120, top: 80, width: 60, height: 10 };
 
 const fakeInk = () => ({
@@ -145,6 +147,38 @@ describe('InkSelectionOutline', () => {
     el.setPointerCapture = capture;
     fireEvent.pointerDown(el, { clientX: 130, clientY: 85, pointerId: 5 });
     expect(capture).toHaveBeenCalledWith(5);
+  });
+
+  it('offers a delete button on its top right corner, sized like a text box one', () => {
+    const onDelete = vi.fn();
+    const onMove = vi.fn();
+    render(
+      <InkSelectionOutline
+        bounds={bounds}
+        origin={{ left: 0, top: 0 }}
+        movable
+        onMove={onMove}
+        onDelete={onDelete}
+      />,
+    );
+    const el = screen.getByTestId('ink-selection');
+    const del = screen.getByRole('button', { name: 'Delete' });
+    expect(el.contains(del)).toBe(true);
+    expect(del.className).toMatch(/\bh-6 w-6\b/);
+    expect(del.className).toContain('pointer-coarse:h-10');
+    expect(del.style.top).toBe('0px');
+    expect(del.style.right).toBe('0px');
+    // A press on it is not the start of a drag.
+    fireEvent.pointerDown(del, { clientX: 190, clientY: 76 });
+    fireEvent.pointerUp(window, { clientX: 220, clientY: 96 });
+    expect(onMove).not.toHaveBeenCalled();
+    fireEvent.click(del);
+    expect(onDelete).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows no delete button where it cannot delete', () => {
+    render(<InkSelectionOutline bounds={bounds} origin={{ left: 0, top: 0 }} />);
+    expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();
   });
 
   it('does not drag ink that cannot move', () => {

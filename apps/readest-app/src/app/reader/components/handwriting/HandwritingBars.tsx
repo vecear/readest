@@ -1,5 +1,5 @@
 import clsx from 'clsx';
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   RiEraserLine,
   RiArrowGoBackLine,
@@ -30,6 +30,10 @@ const TOOLS: { tool: InkTool; label: string; Icon: IconType }[] = [
 
 const BAR =
   'eink-bordered bg-base-100 border-base-300/50 absolute inset-x-0 z-30 flex items-center';
+// Under 400 px (phones) the gaps tighten and the paging buttons go (the page
+// swipes), so the tools, history, save and close fit a 360 px screen.
+const GAP = 'gap-2 max-[399px]:gap-0.5';
+const FADE = 'from-base-100 pointer-events-none absolute inset-y-0 w-5 to-transparent';
 
 interface HandwritingDockProps {
   erasing: boolean;
@@ -64,6 +68,9 @@ interface HandwritingDockProps {
   textPt?: number;
   onSelectTextColor?: (color: string) => void;
   onSelectTextPt?: (pt: number) => void;
+  /** Text boxes are drawn on a backing in the page's color. */
+  textBg?: boolean;
+  onSelectTextBg?: (bg: boolean) => void;
   /** Asks for the options popover open (text mode entered from the header). */
   openOptions?: boolean;
   /** The request above was met. */
@@ -95,6 +102,8 @@ export const HandwritingDock: React.FC<HandwritingDockProps> = ({
   textPt = DEFAULT_TEXTBOX_PT,
   onSelectTextColor,
   onSelectTextPt,
+  textBg = false,
+  onSelectTextBg,
   openOptions = false,
   onOptionsOpened,
 }) => {
@@ -105,12 +114,35 @@ export const HandwritingDock: React.FC<HandwritingDockProps> = ({
     setOptionsOpen(true);
     onOptionsOpened?.();
   }, [openOptions, onOptionsOpened]);
-  const choose =
-    <T,>(select: (value: T) => void) =>
-    (value: T) => {
-      select(value);
+  // The panel stays open while colors and sizes are tried; a press outside
+  // it, or the Style button again, closes it.
+  const panelRef = useRef<HTMLDivElement | null>(null);
+  const styleRef = useRef<HTMLButtonElement | null>(null);
+  useEffect(() => {
+    if (!optionsOpen) return;
+    const onPress = (event: PointerEvent) => {
+      const target = event.target as Node | null;
+      if (target && (panelRef.current?.contains(target) || styleRef.current?.contains(target))) {
+        return;
+      }
       setOptionsOpen(false);
     };
+    window.addEventListener('pointerdown', onPress, true);
+    return () => window.removeEventListener('pointerdown', onPress, true);
+  }, [optionsOpen]);
+
+  // Fades at the ends of the tool row hint at tools scrolled out of sight.
+  const scrollerRef = useRef<HTMLDivElement | null>(null);
+  const [fades, setFades] = useState({ before: false, after: false });
+  const updateFades = useCallback(() => {
+    const el = scrollerRef.current;
+    if (!el) return;
+    // Negative in a right-to-left row.
+    const scrolled = Math.abs(el.scrollLeft);
+    const before = scrolled > 1;
+    const after = scrolled + el.clientWidth < el.scrollWidth - 1;
+    setFades((prev) => (prev.before === before && prev.after === after ? prev : { before, after }));
+  }, []);
   const inkTools = lineAvailable ? TOOLS : TOOLS.filter(({ tool: value }) => value !== 'line');
   const tools = [
     ...inkTools.map(({ tool: value, label, Icon }) => ({
@@ -139,12 +171,21 @@ export const HandwritingDock: React.FC<HandwritingDockProps> = ({
       select: onToggleErase,
     },
   ];
+  useEffect(() => {
+    updateFades();
+    const el = scrollerRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(updateFades);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [updateFades, tools.length]);
   // The color band of the tool in use; the eraser has no options.
   const optionsColor = erasing ? null : textActive ? textColor : penColor;
   // The tool in use's options, after the pens and Text so a phone shows
   // those before the row scrolls.
   const styleButton = (
     <button
+      ref={styleRef}
       type='button'
       aria-label={_('Style')}
       title={_('Style')}
@@ -166,11 +207,16 @@ export const HandwritingDock: React.FC<HandwritingDockProps> = ({
 
   return (
     <div
-      className={clsx(BAR, 'bottom-0 box-content h-13 justify-between gap-2 border-t px-3')}
+      className={clsx(
+        BAR,
+        'bottom-0 box-content h-13 justify-between gap-2 border-t px-3',
+        'max-[399px]:gap-1 max-[399px]:px-2',
+      )}
       style={{ paddingBottom: bottomInset }}
     >
       {optionsOpen && (
         <div
+          ref={panelRef}
           data-testid='handwriting-options'
           className='eink-bordered bg-base-100 border-base-300/50 not-eink:shadow-md absolute bottom-full start-3 mb-2 max-w-[calc(100vw-1.5rem)] rounded-2xl border px-3 py-2'
         >
@@ -178,94 +224,125 @@ export const HandwritingDock: React.FC<HandwritingDockProps> = ({
             <TextboxOptions
               color={textColor}
               pt={textPt}
-              onSelectColor={choose((color: string) => onSelectTextColor?.(color))}
+              onSelectColor={(color) => onSelectTextColor?.(color)}
               onPickCustomColor={(color) => onSelectTextColor?.(color)}
               onSelectPt={(pt) => onSelectTextPt?.(pt)}
+              bg={textBg}
+              onSelectBg={(bg) => onSelectTextBg?.(bg)}
             />
           ) : (
             <HandwritingOptions
               tool={tool}
               color={penColor}
               width={penWidth}
-              onSelectColor={choose(onSelectColor)}
+              onSelectColor={onSelectColor}
               onSelectWidth={onSelectWidth}
             />
           )}
         </div>
       )}
-      {/* Eleven buttons outgrow a phone: the tools scroll, so paging, save and
-          close stay on screen. */}
-      <div className='no-scrollbar flex min-w-0 items-center gap-2 overflow-x-auto'>
-        {tools.map(({ key, label, Icon, active, select }) => {
-          return (
-            <React.Fragment key={key}>
-              {key === 'eraser' && styleButton}
-              <button
-                type='button'
-                aria-label={_(label)}
-                aria-pressed={active}
-                // The tool in use pressed again closes the tools (the reader
-                // decides); its options open from the Style button.
-                onClick={() => {
-                  setOptionsOpen(false);
-                  select();
-                }}
-                className={clsx(
-                  'relative flex h-8 min-h-8 w-8 shrink-0 items-center justify-center rounded-md p-0',
-                  active ? 'bg-base-300 eink:border' : 'not-eink:hover:bg-base-200',
-                )}
-              >
-                <Icon />
-                {/* The active tool's ink color, like the band on a Notes tool. */}
-                {active && optionsColor && (
-                  <span
-                    className='absolute bottom-1 h-0.5 w-3.5 rounded-full'
-                    style={{ backgroundColor: optionsColor }}
-                  />
-                )}
-              </button>
-            </React.Fragment>
-          );
-        })}
-        <AnnotationToolButton
-          showTooltip
-          tooltipText={_('Undo')}
-          Icon={RiArrowGoBackLine}
-          onClick={onUndo}
-        />
-        <AnnotationToolButton
-          showTooltip
-          tooltipText={_('Redo')}
-          Icon={RiArrowGoForwardLine}
-          onClick={onRedo}
-        />
+      {/* Should the tools outgrow the screen, they scroll, so history, save
+          and close stay on it. */}
+      <div className='relative flex min-w-0 items-center'>
+        <div
+          ref={scrollerRef}
+          onScroll={updateFades}
+          className={clsx('no-scrollbar flex min-w-0 items-center overflow-x-auto', GAP)}
+        >
+          {tools.map(({ key, label, Icon, active, select }) => {
+            return (
+              <React.Fragment key={key}>
+                {key === 'eraser' && styleButton}
+                <button
+                  type='button'
+                  aria-label={_(label)}
+                  aria-pressed={active}
+                  // The tool in use pressed again closes the tools (the reader
+                  // decides); its options open from the Style button.
+                  onClick={() => {
+                    setOptionsOpen(false);
+                    select();
+                  }}
+                  className={clsx(
+                    'relative flex h-8 min-h-8 w-8 shrink-0 items-center justify-center rounded-md p-0',
+                    active ? 'bg-base-300 eink:border' : 'not-eink:hover:bg-base-200',
+                  )}
+                >
+                  <Icon />
+                  {/* The active tool's ink color, like the band on a Notes tool. */}
+                  {active && optionsColor && (
+                    <span
+                      className='absolute bottom-1 h-0.5 w-3.5 rounded-full'
+                      style={{ backgroundColor: optionsColor }}
+                    />
+                  )}
+                </button>
+              </React.Fragment>
+            );
+          })}
+        </div>
+        {fades.before && (
+          <span
+            data-testid='dock-fade-before'
+            aria-hidden='true'
+            className={clsx(FADE, 'start-0 ltr:bg-linear-to-r rtl:bg-linear-to-l')}
+          />
+        )}
+        {fades.after && (
+          <span
+            data-testid='dock-fade-after'
+            aria-hidden='true'
+            className={clsx(FADE, 'end-0 ltr:bg-linear-to-l rtl:bg-linear-to-r')}
+          />
+        )}
       </div>
-      {/* Pages turn by their on-screen side, like the reader's own buttons. */}
-      <div className='flex shrink-0 items-center gap-2' dir='ltr'>
-        <AnnotationToolButton
-          showTooltip
-          tooltipText={_('Previous Page')}
-          Icon={RiArrowLeftSLine}
-          onClick={onTurnLeft}
-        />
-        <AnnotationToolButton
-          showTooltip
-          tooltipText={_('Next Page')}
-          Icon={RiArrowRightSLine}
-          onClick={onTurnRight}
-        />
-        <AnnotationToolButton
-          showTooltip
-          tooltipText={_('Save')}
-          Icon={RiSave3Line}
-          onClick={onSave}
-        />
-        <AnnotationToolButton
-          showTooltip
-          tooltipText={_('Close')}
-          Icon={RiCloseLine}
-          onClick={onClose}
-        />
+      <div className={clsx('flex shrink-0 items-center', GAP)}>
+        <div data-testid='dock-history' className={clsx('flex items-center', GAP)}>
+          <AnnotationToolButton
+            showTooltip
+            tooltipText={_('Undo')}
+            Icon={RiArrowGoBackLine}
+            onClick={onUndo}
+          />
+          <AnnotationToolButton
+            showTooltip
+            tooltipText={_('Redo')}
+            Icon={RiArrowGoForwardLine}
+            onClick={onRedo}
+          />
+        </div>
+        {/* Pages turn by their on-screen side, like the reader's own buttons. */}
+        <div className={clsx('flex shrink-0 items-center', GAP)} dir='ltr'>
+          <div
+            data-testid='dock-paging'
+            className={clsx('flex items-center max-[399px]:hidden', GAP)}
+          >
+            <AnnotationToolButton
+              showTooltip
+              tooltipText={_('Previous Page')}
+              Icon={RiArrowLeftSLine}
+              onClick={onTurnLeft}
+            />
+            <AnnotationToolButton
+              showTooltip
+              tooltipText={_('Next Page')}
+              Icon={RiArrowRightSLine}
+              onClick={onTurnRight}
+            />
+          </div>
+          <AnnotationToolButton
+            showTooltip
+            tooltipText={_('Save')}
+            Icon={RiSave3Line}
+            onClick={onSave}
+          />
+          <AnnotationToolButton
+            showTooltip
+            tooltipText={_('Close')}
+            Icon={RiCloseLine}
+            onClick={onClose}
+          />
+        </div>
       </div>
     </div>
   );

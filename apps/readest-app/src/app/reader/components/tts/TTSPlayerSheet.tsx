@@ -867,33 +867,36 @@ const TTSPlayerSheet = ({
               </button>
             )}
           </div>
-          {!isNarrating && downloads.supported && downloads.chapters.length > 0 && (
-            <button
-              type='button'
-              aria-label={_('Offline Audio')}
-              onClick={handleOpenDownloads}
-              disabled={FORK_HIDE_PURCHASES && !isDownloadPremium}
-              className='not-eink:bg-base-200 eink-bordered flex w-full items-center gap-3 rounded-xl px-3 py-2.5 disabled:cursor-not-allowed disabled:opacity-50'
-            >
-              <MdOutlineFileDownload size={iconSize24} className='shrink-0' />
-              <div className='flex min-w-0 flex-1 flex-col items-start'>
-                <span className='text-sm font-semibold'>{_('Offline Audio')}</span>
-                <span className='text-base-content/60 line-clamp-1 text-start text-xs'>
-                  {premiumBadge
-                    ? _('Download chapters for offline playback')
-                    : _('{{done}} of {{total}} downloaded', {
-                        done: downloads.chapters.filter((c) => downloads.statusOf(c) === 'complete')
-                          .length,
-                        total: downloads.chapters.length,
-                      })}
-                </span>
-              </div>
-              {premiumBadge && !FORK_HIDE_PURCHASES && (
-                <span className='badge badge-sm badge-ghost shrink-0'>{premiumBadge}</span>
-              )}
-              <MdChevronRight size={iconSize24} className='shrink-0 rtl:-scale-x-100' />
-            </button>
-          )}
+          {!isNarrating &&
+            downloads.supported &&
+            downloads.chapters.length > 0 &&
+            !(FORK_HIDE_PURCHASES && !isDownloadPremium) && (
+              <button
+                type='button'
+                aria-label={_('Offline Audio')}
+                onClick={handleOpenDownloads}
+                className='not-eink:bg-base-200 eink-bordered flex w-full items-center gap-3 rounded-xl px-3 py-2.5 disabled:cursor-not-allowed disabled:opacity-50'
+              >
+                <MdOutlineFileDownload size={iconSize24} className='shrink-0' />
+                <div className='flex min-w-0 flex-1 flex-col items-start'>
+                  <span className='text-sm font-semibold'>{_('Offline Audio')}</span>
+                  <span className='text-base-content/60 line-clamp-1 text-start text-xs'>
+                    {premiumBadge
+                      ? _('Download chapters for offline playback')
+                      : _('{{done}} of {{total}} downloaded', {
+                          done: downloads.chapters.filter(
+                            (c) => downloads.statusOf(c) === 'complete',
+                          ).length,
+                          total: downloads.chapters.length,
+                        })}
+                  </span>
+                </div>
+                {premiumBadge && !FORK_HIDE_PURCHASES && (
+                  <span className='badge badge-sm badge-ghost shrink-0'>{premiumBadge}</span>
+                )}
+                <MdChevronRight size={iconSize24} className='shrink-0 rtl:-scale-x-100' />
+              </button>
+            )}
         </div>
       )}
       {view === 'chapters' && (

@@ -264,14 +264,15 @@ const TTSPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterReset }
           onClick={() => setShowVoices(true)}
           data-setting-id='settings.tts.voices'
         />
-        <NavigationRow
-          title={_('Custom TTS Services')}
-          status={_('Use your own OpenAI-compatible speech service')}
-          badge={hasPremium || FORK_HIDE_PURCHASES ? undefined : _('Premium')}
-          disabled={FORK_HIDE_PURCHASES && !hasPremium}
-          onClick={handleOpenCustomServices}
-          data-setting-id='settings.tts.customServices'
-        />
+        {!(FORK_HIDE_PURCHASES && !hasPremium) && (
+          <NavigationRow
+            title={_('Custom TTS Services')}
+            status={_('Use your own OpenAI-compatible speech service')}
+            badge={hasPremium || FORK_HIDE_PURCHASES ? undefined : _('Premium')}
+            onClick={handleOpenCustomServices}
+            data-setting-id='settings.tts.customServices'
+          />
+        )}
       </BoxedList>
 
       <TTSHighlightStyleEditor

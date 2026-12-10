@@ -53,7 +53,9 @@ describe('handwriting width slider in Chromium', () => {
           expect(slider.getBoundingClientRect().left).toBeGreaterThanOrEqual(0);
           expect(slider.getBoundingClientRect().right).toBeLessThanOrEqual(320);
           expect(getComputedStyle(slider).display).not.toBe('none');
-          expect(screen.queryAllByRole('button', { name: 'Ink Color' })).toHaveLength(eink ? 0 : 5);
+          expect(screen.queryAllByRole('button', { name: /^Ink Color/ })).toHaveLength(
+            eink ? 0 : 5,
+          );
         });
       }
     }

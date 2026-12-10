@@ -3,7 +3,7 @@ import React from 'react';
 
 import { MdCheck } from 'react-icons/md';
 import { useEnv } from '@/context/EnvContext';
-import { exportAnnotatedPdf } from '@/services/pdfExport/exportBook';
+import { exportAnnotatedPdf, hasPdfAnnotations } from '@/services/pdfExport/exportBook';
 import { useBookDataStore, useBookData, useBookConfig } from '@/store/bookDataStore';
 import { useReaderStore } from '@/store/readerStore';
 import { useLibraryStore } from '@/store/libraryStore';
@@ -62,6 +62,12 @@ const BookMenu: React.FC<BookMenuProps> = ({
     if (!cfg?.booknotes) return 0;
     return cfg.booknotes.filter((n) => n.type === 'annotation' && !n.deletedAt).length;
   }, [sideBarBookKey, getConfig]);
+
+  // Greys out "Export Annotated PDF" when no text box or drawing would be written.
+  const canExportAnnotatedPdf = React.useMemo(
+    () => hasPdfAnnotations(bookConfig?.booknotes ?? []),
+    [bookConfig?.booknotes],
+  );
 
   const handleParallelView = (id: string) => {
     openParallelView(id);
@@ -350,7 +356,11 @@ const BookMenu: React.FC<BookMenuProps> = ({
       <hr aria-hidden='true' className='border-base-200 my-1' />
       <MenuItem label={_('Export Annotations')} onClick={handleExportAnnotations} />
       {bookData?.book?.format === 'PDF' && (
-        <MenuItem label={_('Export Annotated PDF')} onClick={handleExportAnnotatedPdf} />
+        <MenuItem
+          label={_('Export Annotated PDF')}
+          disabled={!canExportAnnotatedPdf}
+          onClick={handleExportAnnotatedPdf}
+        />
       )}
       <MenuItem label={_('Import Annotations')} onClick={handleImportAnnotations} />
       <MenuItem

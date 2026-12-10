@@ -546,13 +546,14 @@ const LangPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterReset 
             options={getTargetLangOptions()}
           />
         </SettingsRow>
-        <NavigationRow
-          title={_('Custom Translators')}
-          badge={hasPremium || FORK_HIDE_PURCHASES ? undefined : _('Premium')}
-          disabled={FORK_HIDE_PURCHASES && !hasPremium}
-          onClick={handleOpenCustomTranslators}
-          data-setting-id='settings.language.customTranslators'
-        />
+        {!(FORK_HIDE_PURCHASES && !hasPremium) && (
+          <NavigationRow
+            title={_('Custom Translators')}
+            badge={hasPremium || FORK_HIDE_PURCHASES ? undefined : _('Premium')}
+            onClick={handleOpenCustomTranslators}
+            data-setting-id='settings.language.customTranslators'
+          />
+        )}
       </BoxedList>
 
       <BoxedList title={_('Translated Text')} data-setting-id='settings.language.translatedText'>

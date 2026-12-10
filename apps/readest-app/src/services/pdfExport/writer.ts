@@ -145,12 +145,21 @@ const addFreeText = async (
   const [r, g, b] = annot.color;
   // The text sits at the top of a box taller than it (y runs up in the form).
   const textTop = `${fmt(annot.textHeight)} 0 ${fmt(annot.height - annot.textHeight)}`;
-  const form = ctx.flateStream(`q ${fmt(annot.width)} 0 0 ${textTop} cm /Im0 Do Q`, {
+  const text = `q ${fmt(annot.width)} 0 0 ${textTop} cm /Im0 Do Q`;
+  // A box with a backing: the whole box filled first, the text drawn over it.
+  const bg = annot.background;
+  const fill = bg
+    ? `q /GS0 gs ${bg.color.map(fmt).join(' ')} rg 0 0 ${fmt(annot.width)} ${fmt(annot.height)} re f Q\n`
+    : '';
+  const form = ctx.flateStream(fill + text, {
     Type: 'XObject',
     Subtype: 'Form',
     BBox: [0, 0, annot.width, annot.height].map((n) => Math.round(n * 1000) / 1000),
     Matrix: uprightMatrix(annot.rotate),
-    Resources: { XObject: { Im0: png.ref } },
+    Resources: {
+      XObject: { Im0: png.ref },
+      ...(bg && { ExtGState: { GS0: { Type: 'ExtGState', ca: bg.opacity } } }),
+    },
   });
   const size = fmt(annot.fontSize);
   const dict = ctx.obj({
@@ -160,6 +169,8 @@ const addFreeText = async (
     DS: PDFString.of(`font: ${size}pt sans-serif; color: ${toHex(annot.color)}`),
     Q: 0,
     BS: { W: 0 },
+    // For FreeText, /C is the background: readers that redraw the box keep it.
+    ...(bg && { C: bg.color }),
     AP: { N: ctx.register(form) },
     ...(annot.rotate ? { Rotate: annot.rotate } : {}),
   });

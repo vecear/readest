@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import {
   createAnnotationKeyHandlers,
+  createTextModeKeyGuard,
   type AnnotationKeyContext,
 } from '@/app/reader/components/annotationSelect/annotationKeys';
 
@@ -43,6 +44,7 @@ const context = (overrides: Partial<AnnotationKeyContext> = {}) => {
     saveDrawing: vi.fn(() => true),
     closeTools: vi.fn(() => false),
     overlayOpen: () => false,
+    closeToolOptions: vi.fn(() => false),
     exportPdf: vi.fn(() => true),
     ...overrides,
   };
@@ -181,5 +183,79 @@ describe('annotation key handlers', () => {
     expect(
       drawing.handlers.onExportAnnotatedPdf!(key('E', { ctrlKey: true, shiftKey: true })),
     ).toBe(true);
+  });
+
+  it('closes an open Style panel on Escape before the tool', () => {
+    const closeTools = vi.fn(() => true);
+    const closeToolOptions = vi.fn(() => true);
+    const { text, handlers } = context({
+      drawing: () => true,
+      textMode: () => true,
+      closeTools,
+      closeToolOptions,
+    });
+    expect(handlers.onEscape!(key('Escape'))).toBe(true);
+    expect(closeToolOptions).toHaveBeenCalledOnce();
+    expect(closeTools).not.toHaveBeenCalled();
+    expect(text.clearSelection).not.toHaveBeenCalled();
+    closeToolOptions.mockReturnValue(false);
+    expect(handlers.onEscape!(key('Escape'))).toBe(true);
+    expect(closeTools).toHaveBeenCalledOnce();
+  });
+});
+
+describe('text mode key guard', () => {
+  const plain = (
+    k: string,
+    mods: Partial<Record<'ctrlKey' | 'altKey' | 'metaKey' | 'shiftKey', boolean>> = {},
+  ) => ({
+    key: k,
+    ctrlKey: false,
+    altKey: false,
+    metaKey: false,
+    shiftKey: false,
+    ...mods,
+  });
+
+  it("holds back the reader's letter keys while the text tool is on", () => {
+    const { ctx } = context({ drawing: () => true, textMode: () => true });
+    const guard = createTextModeKeyGuard(ctx);
+    const event = key('t');
+    const stop = vi.spyOn(event, 'stopImmediatePropagation');
+    expect(guard(plain('t'), event)).toBe(true);
+    expect(stop).toHaveBeenCalled();
+    expect(guard(plain('L', { shiftKey: true }), key('L', { shiftKey: true }))).toBe(true);
+  });
+
+  it('lets arrows, paging, Escape, space and modified keys through', () => {
+    const { ctx } = context({ drawing: () => true, textMode: () => true });
+    const guard = createTextModeKeyGuard(ctx);
+    for (const k of [
+      'ArrowLeft',
+      'ArrowRight',
+      'PageUp',
+      'PageDown',
+      'Escape',
+      ' ',
+      'Enter',
+      '?',
+    ]) {
+      expect(guard(plain(k), key(k))).toBe(false);
+    }
+    expect(guard(plain('b', { ctrlKey: true }), key('b', { ctrlKey: true }))).toBe(false);
+    expect(guard(plain('f', { metaKey: true }), key('f', { metaKey: true }))).toBe(false);
+    expect(guard(plain('t', { altKey: true }), key('t', { altKey: true }))).toBe(false);
+  });
+
+  it('leaves the keys alone outside text mode, with a dialog up, or where disabled', () => {
+    const t = () => key('t');
+    expect(createTextModeKeyGuard(context().ctx)(plain('t'), t())).toBe(false);
+    expect(createTextModeKeyGuard(context({ drawing: () => true }).ctx)(plain('t'), t())).toBe(
+      false,
+    );
+    const overlay = context({ drawing: () => true, textMode: () => true, overlayOpen: () => true });
+    expect(createTextModeKeyGuard(overlay.ctx)(plain('t'), t())).toBe(false);
+    const off = context({ drawing: () => true, textMode: () => true, enabled: () => false });
+    expect(createTextModeKeyGuard(off.ctx)(plain('t'), t())).toBe(false);
   });
 });

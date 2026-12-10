@@ -229,3 +229,52 @@ describe('HandwritingEditor', () => {
     expect(ed.strokes('sec:1')).toHaveLength(0);
   });
 });
+
+describe('HandwritingEditor edit groups', () => {
+  const three = () => {
+    const ed = new HandwritingEditor();
+    for (const [id, y] of [
+      ['a', 0.2],
+      ['b', 0.5],
+      ['c', 0.8],
+    ] as const) {
+      ed.addStroke(
+        '1',
+        s(id, [
+          [0.1, y],
+          [0.9, y],
+        ]),
+      );
+    }
+    return ed;
+  };
+
+  it('undoes every erase between beginGroup and endGroup in one step', () => {
+    const ed = three();
+    ed.beginGroup();
+    ed.erase('1', [[0.5, 0.2]], 0.02);
+    ed.erase('1', [[0.5, 0.5]], 0.02);
+    ed.erase('1', [[0.5, 0.8]], 0.02);
+    ed.endGroup();
+    expect(ed.strokes('1')).toEqual([]);
+
+    ed.undo('1');
+    expect(ed.strokes('1').map((x) => x.id)).toEqual(['a', 'b', 'c']);
+    ed.redo('1');
+    expect(ed.strokes('1')).toEqual([]);
+    ed.undo('1');
+    // The strokes drawn before the group are still separate steps.
+    ed.undo('1');
+    expect(ed.strokes('1').map((x) => x.id)).toEqual(['a', 'b']);
+  });
+
+  it('keeps edits outside a group as separate steps', () => {
+    const ed = three();
+    ed.beginGroup();
+    ed.erase('1', [[0.5, 0.2]], 0.02);
+    ed.endGroup();
+    ed.erase('1', [[0.5, 0.5]], 0.02);
+    ed.undo('1');
+    expect(ed.strokes('1').map((x) => x.id)).toEqual(['b', 'c']);
+  });
+});
