@@ -5,7 +5,7 @@ import { useSettingsStore } from '@/store/settingsStore';
 import { useResponsiveSize } from '@/hooks/useResponsiveSize';
 import { useTranslation } from '@/hooks/useTranslation';
 import { useCommandPalette } from '@/components/command-palette';
-import { RiFontSize, RiShareLine } from 'react-icons/ri';
+import { RiFontSize, RiKeyboardLine, RiShareLine } from 'react-icons/ri';
 import { RiDashboardLine, RiTranslate2 } from 'react-icons/ri';
 import { VscSymbolColor } from 'react-icons/vsc';
 import { PiDotsThreeVerticalBold, PiRobot, PiSpeakerHigh } from 'react-icons/pi';
@@ -24,6 +24,7 @@ import Dropdown from '@/components/Dropdown';
 import Dialog from '@/components/Dialog';
 import DialogMenu from './DialogMenu';
 import ControlPanel from './ControlPanel';
+import KeyboardShortcutsSettings from './KeyboardShortcutsSettings';
 import LangPanel from './LangPanel';
 import MiscPanel from './MiscPanel';
 import AIPanel from './AIPanel';
@@ -39,6 +40,7 @@ export type SettingsPanelType =
   | 'Layout'
   | 'Theme'
   | 'Control'
+  | 'Shortcuts'
   | 'TTS'
   | 'Language'
   | 'AI'
@@ -109,6 +111,13 @@ const SettingsDialog: React.FC<{ bookKey: string }> = ({ bookKey }) => {
       tab: 'Control',
       icon: LiaHandPointerSolid,
       label: _('Behavior'),
+    },
+    {
+      // Personal fork: the shortcut editor as its own tab, where a keyboard is expected.
+      tab: 'Shortcuts',
+      icon: RiKeyboardLine,
+      label: _('Shortcuts'),
+      disabled: !!appService?.isMobile,
     },
     {
       tab: 'Language',
@@ -304,6 +313,7 @@ const SettingsDialog: React.FC<{ bookKey: string }> = ({ bookKey }) => {
     Layout: null,
     Theme: null,
     Control: null,
+    Shortcuts: null,
     TTS: null,
     Language: null,
     AI: null,
@@ -616,6 +626,9 @@ const SettingsDialog: React.FC<{ bookKey: string }> = ({ bookKey }) => {
               bookKey={bookKey}
               onRegisterReset={(fn) => registerResetFunction('Language', fn)}
             />
+          )}
+          {activePanel === 'Shortcuts' && (
+            <KeyboardShortcutsSettings onBack={() => setActivePanel('Control')} />
           )}
           {activePanel === 'AI' && <AIPanel />}
           {activePanel === 'Integrations' && <IntegrationsPanel />}
