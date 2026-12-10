@@ -1470,11 +1470,14 @@ const Annotator: React.FC<{ bookKey: string; contentInsets: Insets; gridInsets?:
           handleSearch();
           break;
         case 'dictionary':
+        // The AI context dictionary explains a phrase or a sentence as well as
+        // a word, so it takes a selection of any length.
+        case 'contextdictionary':
           // A dictionary lookup only makes sense for a single word (or a short
           // CJK term); on a longer selection fall back to the annotation
           // toolbar so highlighting and copying stay reachable (#5213).
-          if (selection && isSingleLookupTerm(selection.text)) {
-            if (handleDictionary()) {
+          if (selection && (action === 'contextdictionary' || isSingleLookupTerm(selection.text))) {
+            if (action === 'contextdictionary' ? lookUpInApp(true) : handleDictionary()) {
               // Shown in the Notebook, nothing covers the word: hand it back
               // now, as closing the popup would (#6213, #6454). The flag stops
               // a republish of it (a highlight) from looking it up again.

@@ -85,6 +85,7 @@ export const annotationToolButtons = createAnnotationToolButtons([
     label: _('Context Dictionary'),
     tooltip: _('Look up text in the context dictionary after selection'),
     Icon: LuSparkles,
+    quickAction: true,
   },
   {
     type: 'xray',

@@ -1,6 +1,9 @@
 // @vitest-environment node
 import { describe, test, expect } from 'vitest';
-import { annotationToolButtons } from '@/app/reader/components/annotator/AnnotationTools';
+import {
+  annotationToolButtons,
+  annotationToolQuickActions,
+} from '@/app/reader/components/annotator/AnnotationTools';
 import {
   ALL_ANNOTATION_TOOL_TYPES,
   DEFAULT_ANNOTATION_TOOLBAR_ITEMS,
@@ -17,6 +20,10 @@ import {
 } from '@/utils/annotationToolbar';
 
 describe('annotationToolbar helpers', () => {
+  test('the AI context dictionary can run as a quick action', () => {
+    expect(annotationToolQuickActions.map((b) => b.type)).toContain('contextdictionary');
+  });
+
   test('ALL_ANNOTATION_TOOL_TYPES matches the button registry order', () => {
     expect(ALL_ANNOTATION_TOOL_TYPES).toEqual(annotationToolButtons.map((b) => b.type));
   });
