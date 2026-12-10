@@ -47,7 +47,25 @@ android {
                         ?.substringAfter("=")?.trim()?.trim('"', '\'')?.takeIf { it.isNotEmpty() }
                 }
             ?: ""
-        applicationId = "com.bilingify.readest"
+        // Personal fork: the installed package id is deliberately different from
+        // the upstream Play Store app (com.bilingify.readest), so Play no longer
+        // offers "updates" that would replace this sideloaded build, and both apps
+        // can be installed side by side. Only applicationId changes. `namespace`
+        // above stays com.bilingify.readest because the Kotlin package, the
+        // Tauri-generated classes and the Rust JNI symbols
+        // (Java_com_bilingify_readest_*) are all derived from it; and the Tauri
+        // `identifier` in tauri.conf.json stays too, since it names the desktop
+        // data directory. Manifest authorities use ${applicationId} and native
+        // code uses context.packageName, so they follow this value automatically.
+        // Build: in src-tauri/gen/android run
+        //   ./gradlew.bat app:assembleArm64Release -x app:rustBuildArm64Release
+        // after the Rust library is already in app/src/main/jniLibs.
+        applicationId = "com.vecear.readest"
+        // Launcher label for the fork, so it is distinguishable on the phone.
+        // Overrides app_name/main_activity_title from the Tauri-generated (and
+        // gitignored) res/values/strings.xml; desktop productName is untouched.
+        resValue("string", "app_name", "Readest Fork")
+        resValue("string", "main_activity_title", "Readest Fork")
         minSdk = 26
         targetSdk = 36
         versionCode = tauriProperties.getProperty("tauri.android.versionCode", "1").toInt()
