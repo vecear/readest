@@ -64,8 +64,8 @@ android {
         // Launcher label for the fork, so it is distinguishable on the phone.
         // Overrides app_name/main_activity_title from the Tauri-generated (and
         // gitignored) res/values/strings.xml; desktop productName is untouched.
-        resValue("string", "app_name", "Readest Fork")
-        resValue("string", "main_activity_title", "Readest Fork")
+        resValue("string", "app_name", "Readest CCL")
+        resValue("string", "main_activity_title", "Readest CCL")
         minSdk = 26
         targetSdk = 36
         versionCode = tauriProperties.getProperty("tauri.android.versionCode", "1").toInt()
