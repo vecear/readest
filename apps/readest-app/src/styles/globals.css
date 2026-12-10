@@ -598,6 +598,42 @@
     }
   }
 
+  /* Settings dialog only (other dialogs keep the .settings-content
+     defaults above): larger box on desktop / unfolded foldables, 16px body
+     text everywhere, and secondary text (section titles, row descriptions,
+     `text-[0.8em]`) nudged up so it stays >= 14px. */
+  .settings-content.settings-dialog {
+    font-size: 16px;
+  }
+
+  .settings-dialog .text-\[0\.8em\] {
+    font-size: 0.875em;
+  }
+
+  /* Same breakpoint Dialog.tsx uses for its centered (non-sheet) layout:
+     narrower or shorter screens get the bottom sheet, whose height is set
+     inline and must stay untouched. */
+  @media (min-width: 640px) and (min-height: 640px) {
+    .modal-box.settings-dialog {
+      width: min(920px, 92vw);
+      max-width: 92vw;
+      height: min(820px, 88vh);
+    }
+  }
+
+  /* Touch screens: lift the small round buttons (+/-, tab strip, header
+     controls) to a 40px hit target. */
+  @media (pointer: coarse) {
+    .settings-dialog .btn-sm {
+      --size: 2.5rem;
+    }
+
+    .settings-dialog .dialog-header .btn {
+      min-width: 2.5rem;
+      min-height: 2.5rem;
+    }
+  }
+
   .config-item {
     @apply flex h-14 items-center justify-between p-4;
     @apply hover:bg-base-100/50;
