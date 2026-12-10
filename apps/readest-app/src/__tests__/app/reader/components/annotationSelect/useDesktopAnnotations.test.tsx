@@ -32,7 +32,15 @@ const hw = () => ({
   moveStroke: vi.fn(() => false),
 });
 
+const switchFake = () => ({
+  close: vi.fn(() => true),
+  open: vi.fn(),
+  toggle: vi.fn(() => true),
+  pick: vi.fn(() => true),
+});
+
 let ink = hw();
+let tools = switchFake();
 const setup = () =>
   renderHook(() =>
     useDesktopAnnotations({
@@ -41,7 +49,7 @@ const setup = () =>
       textboxRef: { current: null },
       textAvailable: true,
       textActive: false,
-      setTextMode: vi.fn(),
+      tools,
       textSelected: false,
       saveDrawing: () => true,
     }),
@@ -54,6 +62,7 @@ const keydown = (key: string, init: KeyboardEventInit = {}) =>
 
 beforeEach(() => {
   ink = hw();
+  tools = switchFake();
   env.isMobile = false;
   localStorage.clear();
   useSidebarStore.setState({ sideBarBookKey: 'book-1' });
@@ -68,31 +77,44 @@ describe('useDesktopAnnotations', () => {
     expect(setup().result.current.desktop).toBe(false);
   });
 
-  it('opens the tools on the eraser key with the eraser kept on', () => {
-    const { result } = setup();
+  it('sends the tool keys through the tool switch', () => {
+    setup();
     keydown('r');
-    expect(ink.setEnabled).toHaveBeenCalledWith(true);
-    expect(result.current.takePendingErase()).toBe(true);
-    expect(result.current.takePendingErase()).toBe(false);
+    expect(tools.pick).toHaveBeenLastCalledWith('eraser');
+    keydown('p');
+    expect(tools.pick).toHaveBeenLastCalledWith('pen');
+    keydown('g');
+    expect(tools.pick).toHaveBeenLastCalledWith('marker');
+    keydown('i');
+    expect(tools.pick).toHaveBeenLastCalledWith('line');
+    keydown('D', { shiftKey: true });
+    expect(tools.toggle).toHaveBeenLastCalledWith('ink');
   });
 
-  it('opens the tools with the pen on P', () => {
+  it('closes the tool in use on Escape', () => {
     setup();
-    keydown('p');
-    expect(ink.selectTool).toHaveBeenCalledWith('pen');
-    expect(ink.setEnabled).toHaveBeenCalledWith(true);
+    keydown('Escape');
+    expect(tools.close).toHaveBeenCalled();
+  });
+
+  it('leaves Escape to an open dialog', () => {
+    document.body.innerHTML = '<dialog open></dialog>';
+    setup();
+    keydown('Escape');
+    expect(tools.close).not.toHaveBeenCalled();
+    document.body.innerHTML = '';
   });
 
   it('leaves keys alone on phones and for books the keyboard is not on', () => {
     env.isMobile = true;
     setup();
     keydown('p');
-    expect(ink.selectTool).not.toHaveBeenCalled();
+    expect(tools.pick).not.toHaveBeenCalled();
     cleanup();
     env.isMobile = false;
     useSidebarStore.setState({ sideBarBookKey: 'book-2' });
     setup();
     keydown('p');
-    expect(ink.selectTool).not.toHaveBeenCalled();
+    expect(tools.pick).not.toHaveBeenCalled();
   });
 });

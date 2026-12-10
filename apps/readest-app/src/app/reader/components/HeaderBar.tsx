@@ -1,6 +1,5 @@
 import clsx from 'clsx';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { PiScribbleLoop } from 'react-icons/pi';
 import { VscLibrary } from 'react-icons/vsc';
 import { MdOutlineMenu } from 'react-icons/md';
 
@@ -24,11 +23,9 @@ import { AnnotationToolType } from '@/types/annotator';
 import { saveViewSettings } from '@/helpers/settings';
 import { getHeaderTriggerHeight, getHorizontalInsetStyle } from '@/utils/insets';
 import { getBookDataAttributes } from '@/utils/book';
-import { eventDispatcher } from '@/utils/event';
 import { getDirFromUILanguage } from '@/utils/rtl';
 import { isForcedMobileLayout } from '../utils/mobileLayout';
 import { HighlighterIcon } from '@/components/HighlighterIcon';
-import Button from '@/components/Button';
 import Dropdown from '@/components/Dropdown';
 import ModalPortal from '@/components/ModalPortal';
 import WindowButtons from '@/components/WindowButtons';
@@ -41,6 +38,8 @@ import DuoBookModeToggler from './DuoBookModeToggler';
 import ViewMenu from './ViewMenu';
 import SyncInfoDialog from './SyncInfoDialog';
 import TextboxHeaderButton from './textbox/TextboxHeaderButton';
+import DrawHeaderButton from './tools/DrawHeaderButton';
+import { useQuickActionToggleOff } from './tools/quickActionToggle';
 
 interface HeaderBarProps {
   bookKey: string;
@@ -130,6 +129,10 @@ const HeaderBar: React.FC<HeaderBarProps> = ({
     if (viewSettings?.annotationQuickAction === action) action = null;
     saveViewSettings(envConfig, bookKey, 'annotationQuickAction', action, false, true);
   };
+  // Its button pressed again while on turns the quick action off.
+  useQuickActionToggleOff(headerRef, !!annotationQuickAction, () =>
+    handleAnnotationQuickActionSelect(null),
+  );
 
   useEffect(() => {
     if (!appService?.hasTrafficLight) return;
@@ -317,11 +320,7 @@ const HeaderBar: React.FC<HeaderBarProps> = ({
             <TextboxHeaderButton bookKey={bookKey} />
             {/* Last in the scroller, so it sits beside the Quick Action
                 button: the two instant tools stay together (#8044). */}
-            <Button
-              icon={<PiScribbleLoop size={iconSize18} />}
-              label={_('Instant {{action}}', { action: _('Draw') })}
-              onClick={() => eventDispatcher.dispatch('handwriting', { action: 'toggle', bookKey })}
-            />
+            <DrawHeaderButton bookKey={bookKey} />
           </div>
           {enableAnnotationQuickActions && (
             <Dropdown

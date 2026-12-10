@@ -46,6 +46,8 @@ vi.mock('@/app/reader/components/annotationSelect/useDesktopAnnotations', () => 
   }),
 }));
 vi.mock('@/hooks/useTranslation', () => ({ useTranslation: () => (key: string) => key }));
+vi.mock('@/context/EnvContext', () => ({ useEnv: () => ({ appService: {} }) }));
+vi.mock('@/helpers/settings', () => ({ saveViewSettings: vi.fn() }));
 vi.mock('@/app/reader/components/textbox/useTextboxStyle', () => ({
   useTextboxStyle: () => ({
     style: { color: '#e11d48', pt: 10 },

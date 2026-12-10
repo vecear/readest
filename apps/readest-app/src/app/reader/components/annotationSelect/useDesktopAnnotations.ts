@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useRef, type RefObject } from 'react';
+import { useEffect, useRef, type RefObject } from 'react';
 
-import type { InkTool } from '@/services/handwriting/model';
 import { useSidebarStore } from '@/store/sidebarStore';
 import { eventDispatcher } from '@/utils/event';
 import type { TextboxOverlayHandle } from '../textbox/TextboxOverlay';
+import { isOverlayOpen, type ToolSwitch } from '../tools/activeTool';
 import type { AnnotationDomain } from './annotationKeys';
 import { useDesktopPointer } from './platform';
 import { useAnnotationShortcuts } from './useAnnotationShortcuts';
@@ -15,10 +15,6 @@ interface DesktopAnnotationOptions {
   hw: InkStrokeEditor & {
     visible: boolean;
     enabled: boolean;
-    setEnabled: (on: boolean) => void;
-    erasing: boolean;
-    setErasing: (on: boolean) => void;
-    selectTool: (tool: InkTool) => void;
     undo: () => void;
     redo: () => void;
     strokeSelectable?: boolean;
@@ -27,7 +23,8 @@ interface DesktopAnnotationOptions {
   textboxRef: RefObject<TextboxOverlayHandle | null>;
   textAvailable: boolean;
   textActive: boolean;
-  setTextMode: (on: boolean) => void;
+  /** The book's tool switch: the keys turn tools on and off through it. */
+  tools: ToolSwitch;
   /** A text box is selected or open. */
   textSelected: boolean;
   saveDrawing: () => boolean;
@@ -44,14 +41,12 @@ export function useDesktopAnnotations({
   textboxRef,
   textAvailable,
   textActive,
-  setTextMode,
+  tools,
   textSelected,
   saveDrawing,
 }: DesktopAnnotationOptions) {
   const desktop = useDesktopPointer();
   const lastDomainRef = useRef<AnnotationDomain | null>(null);
-  // The eraser asked for by key as the tools open, which reset it to the pen.
-  const pendingEraseRef = useRef(false);
 
   const ink = useInkSelection({
     bookKey,
@@ -71,15 +66,6 @@ export function useDesktopAnnotations({
     if (hw.enabled) lastDomainRef.current = textActive ? 'text' : 'ink';
   }, [hw.enabled, textActive]);
 
-  const openTools = (eraser: boolean) => {
-    if (hw.enabled) {
-      hw.setErasing(eraser);
-      return;
-    }
-    pendingEraseRef.current = eraser;
-    hw.setEnabled(true);
-  };
-
   useAnnotationShortcuts(bookKey, {
     enabled: () => desktop && hw.visible && useSidebarStore.getState().sideBarBookKey === bookKey,
     textAvailable: () => textAvailable,
@@ -95,30 +81,15 @@ export function useDesktopAnnotations({
       redo: hw.redo,
     },
     toggleTextMode: () => eventDispatcher.dispatch('handwriting', { action: 'text', bookKey }),
-    enterTextMode: () => {
-      setTextMode(true);
-      openTools(false);
-    },
-    toggleDrawing: () => hw.setEnabled(!hw.enabled),
-    selectTool: (tool) => {
-      setTextMode(false);
-      hw.selectTool(tool);
-      openTools(false);
-    },
-    toggleEraser: () => {
-      setTextMode(false);
-      openTools(hw.enabled ? !hw.erasing : true);
-    },
+    enterTextMode: () => tools.open('text'),
+    // A tool's key again closes it; another tool's key switches to that one.
+    toggleDrawing: () => tools.toggle('ink'),
+    selectTool: (tool) => tools.pick(tool),
+    toggleEraser: () => tools.pick('eraser'),
     saveDrawing,
-    closeTools: () => hw.setEnabled(false),
+    closeTools: () => tools.close(),
+    overlayOpen: () => isOverlayOpen(),
   });
 
-  /** The eraser state a session opened by key starts with (the pen otherwise). */
-  const takePendingErase = useCallback(() => {
-    const erase = pendingEraseRef.current;
-    pendingEraseRef.current = false;
-    return erase;
-  }, []);
-
-  return { desktop, ink, takePendingErase };
+  return { desktop, ink };
 }

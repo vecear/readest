@@ -42,7 +42,7 @@ const textProps = () => ({
 
 const openTextOptions = (text = textProps()) => {
   render(<HandwritingDock {...dockProps()} {...text} textActive />);
-  fireEvent.click(screen.getByRole('button', { name: 'Text' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Style' }));
   return text;
 };
 

@@ -348,6 +348,8 @@ const TextboxLayer: React.FC<TextboxLayerProps> = ({
                   if (finish && !event.nativeEvent.isComposing) {
                     event.preventDefault();
                     onCommit();
+                    // Escape steps out of the box too, so one more closes the tool.
+                    if (event.key === 'Escape') onDeselect();
                   }
                 }}
                 // Transparent, so the page shows through while typing; the

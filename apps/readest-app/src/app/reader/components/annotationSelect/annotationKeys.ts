@@ -35,7 +35,10 @@ export interface AnnotationKeyContext {
   selectTool: (tool: InkTool) => void;
   toggleEraser: () => void;
   saveDrawing: () => boolean;
-  closeTools: () => void;
+  /** Turns off whatever tool is on, quick action included; false when none was. */
+  closeTools: () => boolean;
+  /** A dialog, menu or popup is up, which Escape belongs to. */
+  overlayOpen: () => boolean;
   exportPdf: () => boolean;
 }
 
@@ -135,11 +138,14 @@ export const createAnnotationKeyHandlers = (ctx: AnnotationKeyContext): KeyActio
     onEditTextBox: handle(() => ctx.text()?.editSelected() ?? false),
     onSaveDrawing: handle(() => (ctx.drawing() ? ctx.saveDrawing() : false)),
     onExportAnnotatedPdf: handle(() => ctx.exportPdf()),
+    // Escape ends in plain reading: it drops a selection and closes the tool
+    // in one press (an open text box is ended by its own field first).
     onEscape: handle(() => {
-      if (ctx.text()?.clearSelection() || ctx.ink.clearSelection()) return true;
-      if (!ctx.drawing()) return false;
-      ctx.closeTools();
-      return true;
+      if (ctx.overlayOpen()) return false;
+      const textCleared = ctx.text()?.clearSelection() ?? false;
+      const inkCleared = ctx.ink.clearSelection();
+      const closed = ctx.closeTools();
+      return textCleared || inkCleared || closed;
     }),
   };
 };

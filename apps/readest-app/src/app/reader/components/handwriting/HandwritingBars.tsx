@@ -44,9 +44,10 @@ interface HandwritingDockProps {
   onSelectWidth: (width: number) => void;
   /** Finishes the drawing as one annotation and keeps drawing. */
   onSave: () => void;
-  /** Leaves drawing mode; every stroke is already saved as it is drawn. */
+  /** Saves the drawing and leaves drawing mode. */
   onClose: () => void;
   tool: InkTool;
+  /** Pressed on any ink tool; the reader closes the tools when it is the one in use. */
   onSelectTool: (tool: InkTool) => void;
   /** False where the pen backend can't draw straight lines (BOOX). */
   lineAvailable?: boolean;
@@ -56,6 +57,7 @@ interface HandwritingDockProps {
   textAvailable?: boolean;
   /** The text box tool is the active tool. */
   textActive?: boolean;
+  /** Pressed on the text tool, in use or not (see onSelectTool). */
   onSelectText?: () => void;
   textColor?: string;
   /** Text font size in points. */
@@ -129,7 +131,38 @@ export const HandwritingDock: React.FC<HandwritingDockProps> = ({
           },
         ]
       : []),
+    {
+      key: 'eraser',
+      label: 'Eraser',
+      Icon: RiEraserLine as IconType,
+      active: erasing,
+      select: onToggleErase,
+    },
   ];
+  // The color band of the tool in use; the eraser has no options.
+  const optionsColor = erasing ? null : textActive ? textColor : penColor;
+  // The tool in use's options, after the pens and Text so a phone shows
+  // those before the row scrolls.
+  const styleButton = (
+    <button
+      type='button'
+      aria-label={_('Style')}
+      title={_('Style')}
+      aria-expanded={optionsOpen}
+      disabled={!optionsColor}
+      onClick={() => setOptionsOpen((open) => !open)}
+      className={clsx(
+        'flex h-8 min-h-8 w-8 shrink-0 items-center justify-center rounded-md p-0',
+        optionsOpen ? 'bg-base-300 eink:border' : 'not-eink:hover:bg-base-200',
+        !optionsColor && 'opacity-40',
+      )}
+    >
+      <span
+        className='border-base-content/30 h-4 w-4 rounded-full border'
+        style={{ backgroundColor: optionsColor ?? 'transparent' }}
+      />
+    </button>
+  );
 
   return (
     <div
@@ -165,44 +198,35 @@ export const HandwritingDock: React.FC<HandwritingDockProps> = ({
       <div className='no-scrollbar flex min-w-0 items-center gap-2 overflow-x-auto'>
         {tools.map(({ key, label, Icon, active, select }) => {
           return (
-            <button
-              key={key}
-              type='button'
-              aria-label={_(label)}
-              aria-pressed={active}
-              aria-expanded={active ? optionsOpen : undefined}
-              onClick={() => {
-                if (active) {
-                  setOptionsOpen((open) => !open);
-                } else {
+            <React.Fragment key={key}>
+              {key === 'eraser' && styleButton}
+              <button
+                type='button'
+                aria-label={_(label)}
+                aria-pressed={active}
+                // The tool in use pressed again closes the tools (the reader
+                // decides); its options open from the Style button.
+                onClick={() => {
                   setOptionsOpen(false);
                   select();
-                }
-              }}
-              className={clsx(
-                'relative flex h-8 min-h-8 w-8 shrink-0 items-center justify-center rounded-md p-0',
-                active ? 'bg-base-300 eink:border' : 'not-eink:hover:bg-base-200',
-              )}
-            >
-              <Icon />
-              {/* The active tool's ink color, like the band on a Notes tool. */}
-              {active && (
-                <span
-                  className='absolute bottom-1 h-0.5 w-3.5 rounded-full'
-                  style={{ backgroundColor: key === 'text' ? textColor : penColor }}
-                />
-              )}
-            </button>
+                }}
+                className={clsx(
+                  'relative flex h-8 min-h-8 w-8 shrink-0 items-center justify-center rounded-md p-0',
+                  active ? 'bg-base-300 eink:border' : 'not-eink:hover:bg-base-200',
+                )}
+              >
+                <Icon />
+                {/* The active tool's ink color, like the band on a Notes tool. */}
+                {active && optionsColor && (
+                  <span
+                    className='absolute bottom-1 h-0.5 w-3.5 rounded-full'
+                    style={{ backgroundColor: optionsColor }}
+                  />
+                )}
+              </button>
+            </React.Fragment>
           );
         })}
-        <div className={clsx('rounded-md', erasing && 'bg-base-300 eink:border')}>
-          <AnnotationToolButton
-            showTooltip
-            tooltipText={_('Eraser')}
-            Icon={RiEraserLine}
-            onClick={onToggleErase}
-          />
-        </div>
         <AnnotationToolButton
           showTooltip
           tooltipText={_('Undo')}

@@ -14,6 +14,7 @@ import type { TextboxStyle } from '../textbox/useTextboxes';
 import { useTextModeStore } from '../textbox/textModeStore';
 import { useDesktopAnnotations } from '../annotationSelect/useDesktopAnnotations';
 import InkSelectionOutline from '../annotationSelect/InkSelectionOutline';
+import { useToolSwitch } from '../tools/useToolSwitch';
 
 interface HandwritingOverlayProps {
   bookKey: string;
@@ -64,6 +65,10 @@ const HandwritingOverlay: React.FC<HandwritingOverlayProps> = ({ bookKey, gridIn
     return true;
   };
 
+  // At most one tool on: the header, the dock and the keys all switch here.
+  const tools = useToolSwitch({ bookKey, hw, textActive, setTextMode, saveDrawing });
+  const { takePendingErase } = tools;
+
   // Desktop: pick a stroke or box with the mouse, and the keyboard shortcuts.
   const desk = useDesktopAnnotations({
     bookKey,
@@ -71,11 +76,10 @@ const HandwritingOverlay: React.FC<HandwritingOverlayProps> = ({ bookKey, gridIn
     textboxRef,
     textAvailable,
     textActive,
-    setTextMode,
+    tools,
     textSelected: selectedTextStyle !== null,
     saveDrawing,
   });
-  const { takePendingErase } = desk;
 
   useEffect(() => {
     if (!enabled) setTextMode(false);
@@ -95,34 +99,17 @@ const HandwritingOverlay: React.FC<HandwritingOverlayProps> = ({ bookKey, gridIn
     const onHandwritingEvent = (event: CustomEvent) => {
       const { action, bookKey: target } = event.detail as { action: string; bookKey: string };
       if (target !== bookKey) return;
-      if (action === 'toggle') setEnabled(!enabled);
+      // Instant Draw: on, switched to from text mode, or off when in use.
+      if (action === 'toggle') tools.toggle('ink');
       // The header's Text button: straight into text mode with its options
       // showing, or out of the tools when text mode is already on.
-      if (action === 'text' && textAvailable) {
-        if (textActive) {
-          setEnabled(false);
-          return;
-        }
-        setErasing(false);
-        setTextMode(true);
-        requestOptions(bookKey);
-        if (!enabled) setEnabled(true);
-      }
+      if (action === 'text' && textAvailable && tools.toggle('text')) requestOptions(bookKey);
     };
     eventDispatcher.on('handwriting', onHandwritingEvent);
     return () => {
       eventDispatcher.off('handwriting', onHandwritingEvent);
     };
-  }, [
-    bookKey,
-    enabled,
-    setEnabled,
-    textAvailable,
-    textActive,
-    setErasing,
-    setTextMode,
-    requestOptions,
-  ]);
+  }, [bookKey, textAvailable, tools, requestOptions]);
 
   // A tap on existing ink opens it for editing instead of turning the page.
   // On desktop a click selects the stroke instead (useDesktopAnnotations).
@@ -184,10 +171,7 @@ const HandwritingOverlay: React.FC<HandwritingOverlayProps> = ({ bookKey, gridIn
         <HandwritingDock
           bottomInset={gridInsets.bottom}
           erasing={hw.erasing}
-          onToggleErase={() => {
-            setTextMode(false);
-            hw.setErasing(!hw.erasing);
-          }}
+          onToggleErase={() => tools.pick('eraser')}
           onUndo={() => (textActive ? textboxRef.current?.undo() : hw.undo())}
           onRedo={() => (textActive ? textboxRef.current?.redo() : hw.redo())}
           onTurnLeft={() => hw.turnPage('left')}
@@ -197,19 +181,13 @@ const HandwritingOverlay: React.FC<HandwritingOverlayProps> = ({ bookKey, gridIn
           onSelectColor={hw.selectPenColor}
           onSelectWidth={hw.selectPenWidth}
           onSave={saveDrawing}
-          onClose={() => setEnabled(false)}
+          onClose={() => tools.close()}
           tool={hw.tool}
-          onSelectTool={(tool) => {
-            setTextMode(false);
-            hw.selectTool(tool);
-          }}
+          onSelectTool={(tool) => tools.pick(tool)}
           lineAvailable={hw.lineAvailable}
           textAvailable={textAvailable}
           textActive={textActive}
-          onSelectText={() => {
-            hw.setErasing(false);
-            setTextMode(true);
-          }}
+          onSelectText={() => tools.pick('text')}
           textColor={shownTextStyle.color}
           textPt={shownTextStyle.pt}
           onSelectTextColor={(color) => {

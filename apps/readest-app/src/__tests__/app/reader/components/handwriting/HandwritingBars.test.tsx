@@ -112,7 +112,7 @@ describe('drawing bars', () => {
     const line = screen.getByRole('button', { name: 'Line' });
     expect(line.getAttribute('aria-pressed')).toBe('true');
     expect(screen.getByRole('button', { name: 'Pen' }).getAttribute('aria-pressed')).toBe('false');
-    fireEvent.click(line);
+    fireEvent.click(screen.getByRole('button', { name: 'Style' }));
     expect(screen.getAllByRole('button', { name: 'Ink Color' })).toHaveLength(
       HANDWRITING_COLORS.length,
     );
@@ -124,19 +124,62 @@ describe('drawing bars', () => {
     expect(screen.getByRole('button', { name: 'Pen' })).toBeTruthy();
   });
 
-  it('opens the active tool options with its own palette', () => {
+  it('opens the active tool options with its own palette from the Style button', () => {
     render(<HandwritingDock {...dockProps()} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Pen' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Style' }));
     expect(screen.getAllByRole('button', { name: 'Ink Color' })).toHaveLength(
       HANDWRITING_COLORS.length,
     );
     cleanup();
 
     render(<HandwritingDock {...dockProps()} tool='marker' penColor={MARKER_COLORS[0]} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Marker' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Style' }));
     const swatches = screen.getAllByRole('button', { name: 'Ink Color' });
     expect(swatches).toHaveLength(MARKER_COLORS.length);
     expect(swatches[0]!.getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('hands a press on the tool in use to the reader, which closes the tools', () => {
+    const props = dockProps();
+    render(<HandwritingDock {...props} />);
+    const pen = screen.getByRole('button', { name: 'Pen' });
+    expect(pen.getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(pen);
+    expect(props.onSelectTool).toHaveBeenCalledWith('pen');
+    expect(screen.queryByRole('button', { name: 'Ink Color' })).toBeNull();
+  });
+
+  it('hands a press on the text tool in use to the reader as well', () => {
+    const onSelectText = vi.fn();
+    render(
+      <HandwritingDock {...dockProps()} textAvailable textActive onSelectText={onSelectText} />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Text' }));
+    expect(onSelectText).toHaveBeenCalled();
+  });
+
+  it('puts the Style button after the pens and Text, and has no style for the eraser', () => {
+    const { rerender } = render(<HandwritingDock {...dockProps()} textAvailable />);
+    const labels = screen.getAllByRole('button').map((b) => b.getAttribute('aria-label'));
+    expect(labels.slice(0, 6)).toEqual(['Pen', 'Marker', 'Line', 'Text', 'Style', 'Eraser']);
+    const style = () => screen.getByRole('button', { name: 'Style' }) as HTMLButtonElement;
+    expect(style().disabled).toBe(false);
+    rerender(<HandwritingDock {...dockProps()} textAvailable erasing />);
+    expect(style().disabled).toBe(true);
+  });
+
+  it('lights exactly one tool', () => {
+    const { rerender } = render(<HandwritingDock {...dockProps()} textAvailable />);
+    const lit = () =>
+      screen
+        .getAllByRole('button')
+        .filter((b) => b.getAttribute('aria-pressed') === 'true')
+        .map((b) => b.getAttribute('aria-label'));
+    expect(lit()).toEqual(['Pen']);
+    rerender(<HandwritingDock {...dockProps()} textAvailable textActive />);
+    expect(lit()).toEqual(['Text']);
+    rerender(<HandwritingDock {...dockProps()} textAvailable erasing />);
+    expect(lit()).toEqual(['Eraser']);
   });
 
   it('draws every dock button in the same square, tools included', () => {
@@ -165,7 +208,7 @@ describe('drawing bars', () => {
   it('keeps the width slider open while choosing a fine pen width', () => {
     const props = dockProps();
     render(<HandwritingDock {...props} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Pen' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Style' }));
     const slider = screen.getByRole('slider', { name: 'Pen Size' });
     expect(Number(slider.getAttribute('min'))).toBeLessThan(0.004);
     fireEvent.change(slider, { target: { value: '0.001' } });

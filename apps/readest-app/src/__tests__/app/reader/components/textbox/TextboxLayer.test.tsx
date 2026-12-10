@@ -139,6 +139,22 @@ describe('TextboxLayer', () => {
     expect(p.onCommit).toHaveBeenCalledTimes(2);
   });
 
+  it('drops the selection with the edit on Escape, so the next Escape closes the tool', () => {
+    const p = props({ active: true, editingId: 'a', selectedId: 'a', editText: 'x' });
+    render(<TextboxLayer {...p} />);
+    fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Escape' });
+    expect(p.onCommit).toHaveBeenCalledTimes(1);
+    expect(p.onDeselect).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the box selected when the edit ends with Ctrl+Enter', () => {
+    const p = props({ active: true, editingId: 'a', selectedId: 'a', editText: 'x' });
+    render(<TextboxLayer {...p} />);
+    fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Enter', ctrlKey: true });
+    expect(p.onCommit).toHaveBeenCalledTimes(1);
+    expect(p.onDeselect).not.toHaveBeenCalled();
+  });
+
   it('keeps keys typed into a box away from the reader shortcuts', () => {
     const onKey = vi.fn();
     window.addEventListener('keydown', onKey);

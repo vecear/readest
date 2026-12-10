@@ -41,7 +41,8 @@ const context = (overrides: Partial<AnnotationKeyContext> = {}) => {
     selectTool: vi.fn(),
     toggleEraser: vi.fn(),
     saveDrawing: vi.fn(() => true),
-    closeTools: vi.fn(),
+    closeTools: vi.fn(() => false),
+    overlayOpen: () => false,
     exportPdf: vi.fn(() => true),
     ...overrides,
   };
@@ -132,16 +133,44 @@ describe('annotation key handlers', () => {
     expect(stop).toHaveBeenCalled();
   });
 
-  it('steps back on Escape: selection, then the tools', () => {
-    const { ctx, text, handlers } = context({ drawing: () => true });
+  it('drops a selection on Escape, and with no tool on stops there', () => {
+    const { ctx, text, handlers } = context();
     text.clearSelection.mockReturnValue(true);
-    expect(handlers.onEscape!(key('Escape'))).toBe(true);
-    expect(ctx.closeTools).not.toHaveBeenCalled();
-    text.clearSelection.mockReturnValue(false);
     expect(handlers.onEscape!(key('Escape'))).toBe(true);
     expect(ctx.closeTools).toHaveBeenCalled();
     const idle = context();
     expect(idle.handlers.onEscape!(key('Escape'))).toBe(false);
+  });
+
+  it('closes the tool on one Escape, a selection in it dropped along the way', () => {
+    const closeTools = vi.fn(() => true);
+    const { ctx, text, handlers } = context({ drawing: () => true, closeTools });
+    text.clearSelection.mockReturnValue(true);
+    vi.mocked(ctx.ink.clearSelection).mockReturnValue(true);
+    expect(handlers.onEscape!(key('Escape'))).toBe(true);
+    expect(text.clearSelection).toHaveBeenCalled();
+    expect(ctx.ink.clearSelection).toHaveBeenCalled();
+    expect(closeTools).toHaveBeenCalledTimes(1);
+  });
+
+  it('closes the quick action on Escape too', () => {
+    const closeTools = vi.fn(() => true);
+    const { handlers } = context({ closeTools });
+    expect(handlers.onEscape!(key('Escape'))).toBe(true);
+    expect(closeTools).toHaveBeenCalled();
+  });
+
+  it('leaves Escape to an open dialog or popup', () => {
+    const closeTools = vi.fn(() => true);
+    const { text, handlers } = context({
+      drawing: () => true,
+      closeTools,
+      overlayOpen: () => true,
+    });
+    text.clearSelection.mockReturnValue(true);
+    expect(handlers.onEscape!(key('Escape'))).toBe(false);
+    expect(closeTools).not.toHaveBeenCalled();
+    expect(text.clearSelection).not.toHaveBeenCalled();
   });
 
   it('saves the drawing only while drawing, and exports the annotated PDF', () => {

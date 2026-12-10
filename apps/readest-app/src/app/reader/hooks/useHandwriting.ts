@@ -156,8 +156,18 @@ export function useHandwriting(bookKey: string) {
     if (enabled) serviceRef.current?.setSession(nextInkSession());
   }, [enabled]);
 
-  /** Finish the drawing as one annotation and keep drawing; true when it had ink. */
-  const saveDrawing = useCallback(() => serviceRef.current?.endSession() ?? false, []);
+  // Writes the pending ink to disk now rather than after SAVE_DELAY_MS.
+  const flushRef = useRef<() => void>(() => {});
+
+  /**
+   * Finish the drawing as one annotation and keep drawing, writing it to disk
+   * now; true when it had ink.
+   */
+  const saveDrawing = useCallback(() => {
+    const hadInk = serviceRef.current?.endSession() ?? false;
+    flushRef.current();
+    return hadInk;
+  }, []);
 
   /** Re-read the ink from the booknotes after they changed elsewhere. */
   const reload = useCallback(() => {
@@ -182,6 +192,11 @@ export function useHandwriting(bookKey: string) {
       timer = null;
       const config = getConfig(bookKey);
       if (config) void saveConfig(envConfig, bookKey, config, useSettingsStore.getState().settings);
+    };
+    flushRef.current = () => {
+      if (!timer) return;
+      clearTimeout(timer);
+      save();
     };
     const unsubscribe = editor.subscribe(() => {
       const config = getConfig(bookKey);
