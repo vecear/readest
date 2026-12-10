@@ -8,11 +8,14 @@ import type { UserPlan } from '@/types/quota';
 // These tests cover the official behavior; the personal fork hides purchase
 // entry points (see src/utils/fork.ts). Read through a getter so a test can
 // switch the fork behavior on.
-const fork = vi.hoisted(() => ({ hidePurchases: false }));
+const fork = vi.hoisted(() => ({ hidePurchases: false, unlockLocal: false }));
 vi.mock('@/utils/fork', () => ({
   FORK_DISABLE_OFFICIAL_UPDATES: true,
   get FORK_HIDE_PURCHASES() {
     return fork.hidePurchases;
+  },
+  get FORK_UNLOCK_LOCAL_FEATURES() {
+    return fork.unlockLocal;
   },
 }));
 
@@ -83,6 +86,31 @@ describe('useAbsOfflineDownload', () => {
       expect(navigateToProfile).not.toHaveBeenCalled();
     } finally {
       fork.hidePurchases = false;
+    }
+  });
+
+  // The fork unlocks ABS offline downloads for everyone (FORK_UNLOCK_LOCAL_FEATURES):
+  // the files come from the user's own Audiobookshelf server.
+  it.each([
+    ['a free user', { id: 'u1' }, 'free' as const],
+    ['a signed-out user', null, undefined],
+  ])('personal fork, local features unlocked: %s queues the download with no label', (_label, user, plan) => {
+    fork.hidePurchases = true;
+    fork.unlockLocal = true;
+    try {
+      state.user = user;
+      state.plan = plan;
+      const { result } = renderHook(() => useAbsOfflineDownload());
+
+      expect(result.current.offlinePremiumLabel).toBeUndefined();
+      result.current.handleBookOfflineDownload(book);
+
+      expect(queueAbsOfflineDownload).toHaveBeenCalledWith(book, 1);
+      expect(navigateToProfile).not.toHaveBeenCalled();
+      expect(navigateToLogin).not.toHaveBeenCalled();
+    } finally {
+      fork.hidePurchases = false;
+      fork.unlockLocal = false;
     }
   });
 

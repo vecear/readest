@@ -6,11 +6,14 @@ import type { ViewSettings } from '@/types/book';
 // These tests cover the official behavior; the personal fork hides purchase
 // entry points (see src/utils/fork.ts). Read through a getter so a test can
 // switch the fork behavior on.
-const fork = vi.hoisted(() => ({ hidePurchases: false }));
+const fork = vi.hoisted(() => ({ hidePurchases: false, unlockLocal: false }));
 vi.mock('@/utils/fork', () => ({
   FORK_DISABLE_OFFICIAL_UPDATES: true,
   get FORK_HIDE_PURCHASES() {
     return fork.hidePurchases;
+  },
+  get FORK_UNLOCK_LOCAL_FEATURES() {
+    return fork.unlockLocal;
   },
 }));
 
@@ -361,6 +364,30 @@ describe('TTSPanel custom TTS services premium gate', () => {
       expect(screen.getByText('Add TTS Service')).toBeTruthy();
     } finally {
       fork.hidePurchases = false;
+    }
+  });
+
+  // The fork unlocks custom TTS services for everyone (FORK_UNLOCK_LOCAL_FEATURES):
+  // speech requests go straight from the device to the user's own endpoint.
+  it.each([
+    ['a free user', 'free'],
+    ['a signed-out reader', null],
+  ])('personal fork, local features unlocked: %s sees and opens the row', (_label, plan) => {
+    fork.hidePurchases = true;
+    fork.unlockLocal = true;
+    try {
+      state.token = plan ? sessionToken({ plan }) : null;
+      state.user = plan ? { id: 'u' } : null;
+      render(<TTSPanel bookKey='book-1' onRegisterReset={vi.fn()} />);
+
+      expect(getCustomServicesRow().disabled).toBe(false);
+      expect(getCustomServicesRow().textContent).not.toContain('Premium');
+      fireEvent.click(getCustomServicesRow());
+      expect(state.push).not.toHaveBeenCalled();
+      expect(screen.getByText('Add TTS Service')).toBeTruthy();
+    } finally {
+      fork.hidePurchases = false;
+      fork.unlockLocal = false;
     }
   });
 

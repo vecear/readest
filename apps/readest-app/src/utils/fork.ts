@@ -26,3 +26,30 @@ export const FORK_DISABLE_OFFICIAL_UPDATES = true;
  * locked feature stays locked, it just no longer advertises the purchase.
  */
 export const FORK_HIDE_PURCHASES = true;
+
+/**
+ * Unlock the premium features that never spend official server resources:
+ * they run on the device, over the local network, or against services the
+ * user runs or pays for themselves. With purchases hidden there is no way to
+ * unlock them here, so the fork opens them to every reader, free or signed
+ * out:
+ *
+ * - Offline Audio: pre-downloading Read Aloud audio per chapter
+ *   (`isTTSCacheAllowed`).
+ * - Audiobookshelf offline downloads from the user's own ABS server
+ *   (`isAbsOfflineAllowed`).
+ * - Anki: AnkiDroid send / import and the Anki file export (`isAnkiAllowed`).
+ * - Nearby pairing: auto-accepting BookDrop / LocalSend drops from trusted
+ *   devices on the LAN (`isNearbyPairingAllowed`).
+ * - Custom translators: the user's own OpenAI-compatible LLM or DeepL key
+ *   (`isCustomTranslatorAllowed`).
+ * - Custom TTS services: the user's own OpenAI-compatible speech endpoint
+ *   (`isCustomTTSAllowed`).
+ *
+ * Everything metered by the official servers (Readest Voice Plus / Pro
+ * voices, Send to Readest via email, cloud storage and quotas, daily
+ * translation / TTS / AI quotas, the device limit) stays behind its plan.
+ * The upstream `*_REQUIRES_PREMIUM` switches are left as they are; each gate
+ * reads this constant instead, so merging upstream stays a one-line diff.
+ */
+export const FORK_UNLOCK_LOCAL_FEATURES = true;

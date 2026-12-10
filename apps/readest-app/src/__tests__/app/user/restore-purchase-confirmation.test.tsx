@@ -6,11 +6,14 @@ import ProfilePage from '@/app/user/page';
 // These tests cover the official behavior; the personal fork hides purchase
 // entry points (see src/utils/fork.ts). Read through a getter so a test can
 // switch the fork behavior on.
-const fork = vi.hoisted(() => ({ hidePurchases: false }));
+const fork = vi.hoisted(() => ({ hidePurchases: false, unlockLocal: false }));
 vi.mock('@/utils/fork', () => ({
   FORK_DISABLE_OFFICIAL_UPDATES: true,
   get FORK_HIDE_PURCHASES() {
     return fork.hidePurchases;
+  },
+  get FORK_UNLOCK_LOCAL_FEATURES() {
+    return fork.unlockLocal;
   },
 }));
 

@@ -11,6 +11,14 @@ import {
 
 vi.mock('jwt-decode', () => ({ jwtDecode: vi.fn() }));
 
+// These tests cover the official paywall; the personal fork unlocks these gates
+// with FORK_UNLOCK_LOCAL_FEATURES (see fork-unlock-local-features.test.ts).
+vi.mock('@/utils/fork', () => ({
+  FORK_DISABLE_OFFICIAL_UPDATES: true,
+  FORK_HIDE_PURCHASES: true,
+  FORK_UNLOCK_LOCAL_FEATURES: false,
+}));
+
 const mockToken = (claims: Record<string, unknown>) => {
   (jwtDecode as unknown as ReturnType<typeof vi.fn>).mockReturnValue(claims);
   return 'token';

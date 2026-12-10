@@ -105,12 +105,15 @@ vi.mock('@/components/Link', () => ({
   ),
 }));
 // Personal fork switch, read through a getter so each test picks the behavior.
-const fork = vi.hoisted(() => ({ disableUpdates: false }));
+const fork = vi.hoisted(() => ({ disableUpdates: false, unlockLocal: false }));
 vi.mock('@/utils/fork', () => ({
   get FORK_DISABLE_OFFICIAL_UPDATES() {
     return fork.disableUpdates;
   },
   FORK_HIDE_PURCHASES: true,
+  get FORK_UNLOCK_LOCAL_FEATURES() {
+    return fork.unlockLocal;
+  },
 }));
 
 import { UpdaterContent } from '@/components/UpdaterWindow';

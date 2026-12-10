@@ -1,5 +1,13 @@
 // @vitest-environment node
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
+
+// These tests cover the official paywall; the personal fork unlocks these gates
+// with FORK_UNLOCK_LOCAL_FEATURES (see fork-unlock-local-features.test.ts).
+vi.mock('@/utils/fork', () => ({
+  FORK_DISABLE_OFFICIAL_UPDATES: true,
+  FORK_HIDE_PURCHASES: true,
+  FORK_UNLOCK_LOCAL_FEATURES: false,
+}));
 
 import {
   NEARBY_PAIRING_REQUIRES_PREMIUM,

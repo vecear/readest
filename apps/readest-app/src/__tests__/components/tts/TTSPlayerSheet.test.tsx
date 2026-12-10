@@ -16,11 +16,14 @@ const TRANSLATIONS: Record<string, string> = { Cherry: 'Cerise' };
 // These tests cover the official behavior; the personal fork hides purchase
 // entry points (see src/utils/fork.ts). Read through a getter so a test can
 // switch the fork behavior on.
-const fork = vi.hoisted(() => ({ hidePurchases: false }));
+const fork = vi.hoisted(() => ({ hidePurchases: false, unlockLocal: false }));
 vi.mock('@/utils/fork', () => ({
   FORK_DISABLE_OFFICIAL_UPDATES: true,
   get FORK_HIDE_PURCHASES() {
     return fork.hidePurchases;
+  },
+  get FORK_UNLOCK_LOCAL_FEATURES() {
+    return fork.unlockLocal;
   },
 }));
 
@@ -994,6 +997,32 @@ describe('TTSPlayerSheet', () => {
       expect(screen.getByText('chapters-view')).toBeTruthy();
     } finally {
       fork.hidePurchases = false;
+    }
+  });
+
+  // The fork unlocks offline audio for everyone (FORK_UNLOCK_LOCAL_FEATURES):
+  // the audio comes from Edge TTS or the user's own service, not a paid server.
+  test.each([
+    ['a free user', { id: 'u' }, 'free' as const],
+    ['a signed-out user', null, undefined],
+  ])('personal fork, local features unlocked: %s opens offline audio with no badge', (_label, user, plan) => {
+    fork.hidePurchases = true;
+    fork.unlockLocal = true;
+    try {
+      mockAuth.user = user;
+      mockQuota.userProfilePlan = plan;
+      const props = makeProps({ downloads: makeDownloads() });
+      render(<TTSPlayerSheet {...props} />);
+      const row = screen.getByLabelText('Offline Audio');
+      expect(screen.queryByText('Premium')).toBeNull();
+      expect(screen.getByText('1 of 1 downloaded')).toBeTruthy();
+      fireEvent.click(row);
+      expect(screen.getByText('chapters-view')).toBeTruthy();
+      expect(routerPush).not.toHaveBeenCalled();
+      expect(props.onClose).not.toHaveBeenCalled();
+    } finally {
+      fork.hidePurchases = false;
+      fork.unlockLocal = false;
     }
   });
 

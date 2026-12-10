@@ -25,11 +25,14 @@ const appService = { saveFile, isAndroidApp: false };
 // These tests cover the official behavior; the personal fork hides purchase
 // entry points (see src/utils/fork.ts). Read through a getter so a test can
 // switch the fork behavior on.
-const fork = vi.hoisted(() => ({ hidePurchases: false }));
+const fork = vi.hoisted(() => ({ hidePurchases: false, unlockLocal: false }));
 vi.mock('@/utils/fork', () => ({
   FORK_DISABLE_OFFICIAL_UPDATES: true,
   get FORK_HIDE_PURCHASES() {
     return fork.hidePurchases;
+  },
+  get FORK_UNLOCK_LOCAL_FEATURES() {
+    return fork.unlockLocal;
   },
 }));
 
@@ -1638,6 +1641,56 @@ describe('VocabularyView Anki link', () => {
       'Premium',
     );
     vi.unstubAllEnvs();
+  });
+
+  // The fork unlocks Anki for everyone (FORK_UNLOCK_LOCAL_FEATURES): AnkiDroid
+  // and the file export run on the device, with no official server involved.
+  it.each([
+    ['a free account', { id: 'u1' }, 'free'],
+    ['a signed-out reader', null, undefined],
+  ])('personal fork, local features unlocked: %s syncs and imports with AnkiDroid', async (_label, user, plan) => {
+    fork.hidePurchases = true;
+    fork.unlockLocal = true;
+    try {
+      account.user = user;
+      account.plan = plan;
+      renderWithMenu();
+      const sync = await syncButton();
+      expect(sync.textContent).not.toContain('Premium');
+      fireEvent.click(sync);
+      await waitFor(() => expect(anki.ankiAddNotes).toHaveBeenCalled());
+      openMenu('More');
+      expect(screen.getByRole('menuitem', { name: /Import Anki Deck/ }).textContent).not.toContain(
+        'Premium',
+      );
+      expect(push).not.toHaveBeenCalled();
+      expect(screen.queryByText('Premium')).toBeNull();
+    } finally {
+      fork.hidePurchases = false;
+      fork.unlockLocal = false;
+    }
+  });
+
+  it.each([
+    ['a free account', { id: 'u1' }, 'free'],
+    ['a signed-out reader', null, undefined],
+  ])('personal fork, local features unlocked: %s writes the Anki file export', async (_label, user, plan) => {
+    fork.hidePurchases = true;
+    fork.unlockLocal = true;
+    try {
+      appService.isAndroidApp = false;
+      account.user = user;
+      account.plan = plan;
+      renderWithMenu();
+      openMenu('Export');
+      fireEvent.click(screen.getByRole('menuitem', { name: /Export to Anki/ }));
+      await waitFor(() => expect(saveFile).toHaveBeenCalled());
+      expect(push).not.toHaveBeenCalled();
+      expect(screen.queryByText('Premium')).toBeNull();
+    } finally {
+      fork.hidePurchases = false;
+      fork.unlockLocal = false;
+    }
   });
 });
 

@@ -12,6 +12,17 @@ import type { FoliateView } from '@/types/view';
 
 const mocks = vi.hoisted(() => ({ lookupInContext: vi.fn() }));
 
+// These tests cover the official paywall; the personal fork opens these gates
+// with FORK_UNLOCK_LOCAL_FEATURES, covered at the end of this file.
+const fork = vi.hoisted(() => ({ unlockLocal: false }));
+vi.mock('@/utils/fork', () => ({
+  FORK_DISABLE_OFFICIAL_UPDATES: true,
+  FORK_HIDE_PURCHASES: true,
+  get FORK_UNLOCK_LOCAL_FEATURES() {
+    return fork.unlockLocal;
+  },
+}));
+
 vi.mock('@/utils/supabase', () => ({
   supabase: {
     auth: {
@@ -167,5 +178,23 @@ describe('premium gates of user-configured endpoints while the session cannot re
     expect(await lookupBank()).toEqual({ ok: false, reason: 'unsupported' });
     expect(await canAskAIForHint()).toBe(false);
     expect(await customTTSReady()).toBe(false);
+  });
+
+  // The user's own LLM and speech endpoints use no official server, so the
+  // fork opens them to a free account and a signed-out reader alike.
+  it.each([
+    ['a free account', 'free'],
+    ['a signed-out reader', null],
+  ])('personal fork, local features unlocked: opens them for %s', async (_label, plan) => {
+    fork.unlockLocal = true;
+    try {
+      if (plan) localStorage.setItem('token', storedToken(plan));
+      await lookupBank();
+      expect(mocks.lookupInContext).toHaveBeenCalled();
+      expect(await canAskAIForHint()).toBe(true);
+      expect(await customTTSReady()).toBe(true);
+    } finally {
+      fork.unlockLocal = false;
+    }
   });
 });

@@ -10,6 +10,7 @@ import {
 import { isWebAppPlatform } from '@/services/environment';
 import { getDailyUsage } from '@/services/translators/dailyUsage';
 import { getRuntimeConfig } from '@/services/runtimeConfig';
+import { FORK_UNLOCK_LOCAL_FEATURES } from '@/utils/fork';
 
 interface Token {
   plan: UserPlan;
@@ -102,7 +103,9 @@ export const isTTSCacheInPlan = (plan: UserPlan, customizationPurchased: boolean
 export const TTS_CACHE_REQUIRES_PREMIUM = true;
 
 export const isTTSCacheAllowed = (plan: UserPlan, customizationPurchased: boolean): boolean =>
-  !TTS_CACHE_REQUIRES_PREMIUM || isTTSCacheInPlan(plan, customizationPurchased);
+  FORK_UNLOCK_LOCAL_FEATURES ||
+  !TTS_CACHE_REQUIRES_PREMIUM ||
+  isTTSCacheInPlan(plan, customizationPurchased);
 
 /**
  * Offline Audiobookshelf downloads — storing an ABS audiobook's tracks or an
@@ -121,7 +124,9 @@ export const isAbsOfflineInPlan = (plan: UserPlan, customizationPurchased: boole
 export const ABS_OFFLINE_REQUIRES_PREMIUM = true;
 
 export const isAbsOfflineAllowed = (plan: UserPlan, customizationPurchased: boolean): boolean =>
-  !ABS_OFFLINE_REQUIRES_PREMIUM || isAbsOfflineInPlan(plan, customizationPurchased);
+  FORK_UNLOCK_LOCAL_FEATURES ||
+  !ABS_OFFLINE_REQUIRES_PREMIUM ||
+  isAbsOfflineInPlan(plan, customizationPurchased);
 
 /**
  * Master switch for the Anki paywall: sending words to AnkiDroid, importing a
@@ -132,7 +137,9 @@ export const isAbsOfflineAllowed = (plan: UserPlan, customizationPurchased: bool
 export const ANKI_REQUIRES_PREMIUM = true;
 
 export const isAnkiAllowed = (plan: UserPlan, customizationPurchased: boolean): boolean =>
-  !ANKI_REQUIRES_PREMIUM || isCustomizationAllowed(plan, customizationPurchased);
+  FORK_UNLOCK_LOCAL_FEATURES ||
+  !ANKI_REQUIRES_PREMIUM ||
+  isCustomizationAllowed(plan, customizationPurchased);
 
 /**
  * Plans that include Nearby BookDrop device pairing — trusted devices whose
@@ -157,7 +164,9 @@ export const isNearbyPairingInPlan = (plan: UserPlan, customizationPurchased: bo
 export const NEARBY_PAIRING_REQUIRES_PREMIUM = true;
 
 export const isNearbyPairingAllowed = (plan: UserPlan, customizationPurchased: boolean): boolean =>
-  !NEARBY_PAIRING_REQUIRES_PREMIUM || isNearbyPairingInPlan(plan, customizationPurchased);
+  FORK_UNLOCK_LOCAL_FEATURES ||
+  !NEARBY_PAIRING_REQUIRES_PREMIUM ||
+  isNearbyPairingInPlan(plan, customizationPurchased);
 
 /**
  * Whether the account has bought the Full Customization unlock, as minted into
@@ -216,9 +225,10 @@ export const getDeviceLimit = (token: string): number | null =>
  * a reader window never sees a premium user as free while the plan loads.
  */
 export const isCustomTranslatorAllowed = (token: string | null | undefined): boolean =>
-  token
+  FORK_UNLOCK_LOCAL_FEATURES ||
+  (token
     ? isCustomizationAllowed(getUserProfilePlan(token), getCustomizationPurchased(token))
-    : isSelfHosted();
+    : isSelfHosted());
 
 /**
  * Custom TTS services (the user's own OpenAI-compatible speech endpoint) are

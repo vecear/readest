@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { render, cleanup, screen } from '@testing-library/react';
+import { render, cleanup, screen, fireEvent } from '@testing-library/react';
 
 /**
  * The pairing opt-in on an incoming Nearby BookDrop request.
@@ -14,11 +14,14 @@ import { render, cleanup, screen } from '@testing-library/react';
 // These tests cover the official behavior; the personal fork hides purchase
 // entry points (see src/utils/fork.ts). Read through a getter so a test can
 // switch the fork behavior on.
-const fork = vi.hoisted(() => ({ hidePurchases: false }));
+const fork = vi.hoisted(() => ({ hidePurchases: false, unlockLocal: false }));
 vi.mock('@/utils/fork', () => ({
   FORK_DISABLE_OFFICIAL_UPDATES: true,
   get FORK_HIDE_PURCHASES() {
     return fork.hidePurchases;
+  },
+  get FORK_UNLOCK_LOCAL_FEATURES() {
+    return fork.unlockLocal;
   },
 }));
 
@@ -95,6 +98,29 @@ describe('ReceiveRequestDialog pairing opt-in', () => {
       expect(document.querySelector('input[type="checkbox"]')).toBeNull();
     } finally {
       fork.hidePurchases = false;
+    }
+  });
+
+  // The fork unlocks pairing for everyone (FORK_UNLOCK_LOCAL_FEATURES): drops
+  // travel over the local network with no server in the path.
+  it.each([
+    ['a free account', 'free'],
+    ['a signed-out reader', undefined],
+  ])('personal fork, local features unlocked: %s can opt in to always accept', (_label, plan) => {
+    fork.hidePurchases = true;
+    fork.unlockLocal = true;
+    try {
+      quota.userProfilePlan = plan;
+      renderDialog();
+      expect(screen.queryByText('Premium')).toBeNull();
+      expect(screen.getByText('Always accept from Readest')).toBeTruthy();
+      const box = document.querySelector('input[type="checkbox"]') as HTMLInputElement;
+      expect(box.readOnly).toBe(false);
+      fireEvent.click(box);
+      expect(box.checked).toBe(true);
+    } finally {
+      fork.hidePurchases = false;
+      fork.unlockLocal = false;
     }
   });
 
