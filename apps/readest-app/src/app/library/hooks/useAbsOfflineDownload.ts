@@ -6,6 +6,7 @@ import { useTranslation } from '@/hooks/useTranslation';
 import { transferManager } from '@/services/transferManager';
 import { isAbsOfflineAllowed } from '@/utils/access';
 import { navigateToLogin, navigateToProfile } from '@/utils/nav';
+import { FORK_HIDE_PURCHASES } from '@/utils/fork';
 import type { Book } from '@/types/book';
 
 /**
@@ -22,14 +23,16 @@ export const useAbsOfflineDownload = () => {
   // Only badge users who can't use it yet: signed out, or a resolved plan
   // without the feature — never an entitled user whose plan is still loading.
   const offlinePremiumLabel =
-    !entitled && (!user || userProfilePlan !== undefined) ? _('Premium') : undefined;
+    !FORK_HIDE_PURCHASES && !entitled && (!user || userProfilePlan !== undefined)
+      ? _('Premium')
+      : undefined;
 
   const handleBooksOfflineDownload = useCallback(
     (books: Book[]) => {
       if (entitled) {
         for (const book of books) transferManager.queueAbsOfflineDownload(book, 1);
       } else if (user) {
-        navigateToProfile(router);
+        if (!FORK_HIDE_PURCHASES) navigateToProfile(router);
       } else {
         navigateToLogin(router);
       }

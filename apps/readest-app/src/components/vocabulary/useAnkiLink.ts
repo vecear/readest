@@ -51,6 +51,7 @@ import type { AnkiProfileSettings, VocabularyEntry } from '@/services/vocabulary
 import { isAnkiAllowed } from '@/utils/access';
 import { eventDispatcher } from '@/utils/event';
 import { navigateToLogin, navigateToProfile } from '@/utils/nav';
+import { FORK_HIDE_PURCHASES } from '@/utils/fork';
 
 /** Anki calls a review card mature from a 21-day interval. */
 const MATURE_INTERVAL = 21;
@@ -174,7 +175,9 @@ export const useAnkiLink = () => {
   // Only badge users who can't use it yet: signed out, or a resolved plan
   // without it. Never an entitled user, or one whose plan is still loading.
   const premiumBadge =
-    !entitled && (!user || userProfilePlan !== undefined) ? _('Premium') : undefined;
+    !FORK_HIDE_PURCHASES && !entitled && (!user || userProfilePlan !== undefined)
+      ? _('Premium')
+      : undefined;
 
   // Results use `success`: unlike `info`, it wraps instead of cutting a summary off.
   const toast = (type: 'success' | 'warning' | 'error', message: string) =>
@@ -184,7 +187,7 @@ export const useAnkiLink = () => {
   const guard = (): boolean => {
     if (entitled) return true;
     if (!user) navigateToLogin(router);
-    else if (userProfilePlan !== undefined) navigateToProfile(router);
+    else if (userProfilePlan !== undefined && !FORK_HIDE_PURCHASES) navigateToProfile(router);
     return false;
   };
 

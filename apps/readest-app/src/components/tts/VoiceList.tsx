@@ -11,6 +11,7 @@ import { TTSUtils } from '@/services/tts/TTSUtils';
 import { canPreviewEngine } from '@/services/tts/voicePreview';
 import { getLanguageName } from '@/utils/lang';
 import { getLocale } from '@/utils/misc';
+import { FORK_HIDE_PURCHASES } from '@/utils/fork';
 
 type GenderFilter = 'all' | 'female' | 'male';
 
@@ -116,7 +117,7 @@ const VoiceList: React.FC<VoiceListProps> = ({
       selected.voiceId === voice.id &&
       (!selected.engine || selected.engine === group.engine);
     // A voice the plan lacks stays tappable: it leads to the upgrade.
-    const locked = !!voice.disabled && !!voice.tier;
+    const locked = !FORK_HIDE_PURCHASES && !!voice.disabled && !!voice.tier;
     const status = preview.statusOf(group, voice);
     const canPreview = canPreviewEngine(group.engine) && (!voice.disabled || locked);
     const isFavorite = favorites.includes(favoriteKeyOf(group, voice));
@@ -182,7 +183,7 @@ const VoiceList: React.FC<VoiceListProps> = ({
                 .join(' · ')}
             </span>
           </span>
-          {voice.tier && (
+          {voice.tier && !FORK_HIDE_PURCHASES && (
             <span className='badge badge-sm badge-ghost shrink-0'>
               {voice.tier === 'pro' ? _('Pro') : _('Plus')}
             </span>

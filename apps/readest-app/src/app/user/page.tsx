@@ -17,6 +17,7 @@ import { useAvailablePlans } from '@/hooks/useAvailablePlans';
 import type { PlanType } from '@/types/quota';
 import type { GiftCardsResponse, GiftPrice } from '@/types/gift';
 import { navigateBackFromProfile } from '@/utils/nav';
+import { FORK_HIDE_PURCHASES } from '@/utils/fork';
 import { eventDispatcher } from '@/utils/event';
 import { isTauriAppPlatform } from '@/services/environment';
 import { getPlanDetails, shouldUseBillingPortal } from './utils/plan';
@@ -84,7 +85,7 @@ const ProfilePage = () => {
   const [giftView, setGiftView] = useState<GiftCardsView | null>(() => {
     const section = searchParams?.get('section');
     if (giftCode || section === 'redeem') return 'redeem';
-    return section === 'gifts' ? 'give' : null;
+    return section === 'gifts' && !FORK_HIDE_PURCHASES ? 'give' : null;
   });
   const [giftInfo, setGiftInfo] = useState<GiftInfo | null>(null);
   const [checkoutState, setCheckoutState] = useState<CheckoutState>({
@@ -533,17 +534,19 @@ const ProfilePage = () => {
                   </div>
                 ) : (
                   <>
-                    <div className='flex flex-col gap-y-8 px-2 sm:px-6'>
-                      <PlansComparison
-                        availablePlans={availablePlans}
-                        userPlan={userProfilePlan}
-                        customizationPurchased={customizationPurchased}
-                        gift={gift}
-                        giftPrices={giftPrices}
-                        onSubscribe={buyThroughIAP ? handleIAPSubscribe : handleStripeSubscribe}
-                        onGiftCard={handleGiftCard}
-                      />
-                    </div>
+                    {!FORK_HIDE_PURCHASES && (
+                      <div className='flex flex-col gap-y-8 px-2 sm:px-6'>
+                        <PlansComparison
+                          availablePlans={availablePlans}
+                          userPlan={userProfilePlan}
+                          customizationPurchased={customizationPurchased}
+                          gift={gift}
+                          giftPrices={giftPrices}
+                          onSubscribe={buyThroughIAP ? handleIAPSubscribe : handleStripeSubscribe}
+                          onGiftCard={handleGiftCard}
+                        />
+                      </div>
+                    )}
                     <div className='flex flex-col gap-y-8 px-6'>
                       <AccountActions
                         userEmail={userEmail}

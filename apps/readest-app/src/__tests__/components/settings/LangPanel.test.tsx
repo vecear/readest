@@ -18,6 +18,17 @@ import LangPanel from '@/components/settings/LangPanel';
 import { saveViewSettings } from '@/helpers/settings';
 import type { Book, BookFormat, ViewSettings } from '@/types/book';
 
+// These tests cover the official behavior; the personal fork hides purchase
+// entry points (see src/utils/fork.ts). Read through a getter so a test can
+// switch the fork behavior on.
+const fork = vi.hoisted(() => ({ hidePurchases: false }));
+vi.mock('@/utils/fork', () => ({
+  FORK_DISABLE_OFFICIAL_UPDATES: true,
+  get FORK_HIDE_PURCHASES() {
+    return fork.hidePurchases;
+  },
+}));
+
 const state = vi.hoisted(() => ({
   format: 'EPUB' as BookFormat,
   primaryLanguage: 'fr',
@@ -201,6 +212,24 @@ describe('LangPanel — Custom Translators premium gate', () => {
     fireEvent.click(getCustomTranslatorsRow());
     expect(state.push).toHaveBeenCalledWith(expect.stringMatching(/^\/user\?redirect=/));
     expect(screen.queryByText('Add Translator')).toBeNull();
+  });
+
+  it('personal fork: a free user sees no Premium badge and no route to the plans page', () => {
+    fork.hidePurchases = true;
+    try {
+      state.token = sessionToken({ plan: 'free' });
+      state.user = { id: 'u' };
+
+      render(<LangPanel bookKey='book-1' onRegisterReset={vi.fn()} />);
+
+      const row = getCustomTranslatorsRow();
+      expect(row.textContent).not.toContain('Premium');
+      expect((row as HTMLButtonElement).disabled).toBe(true);
+      fireEvent.click(row);
+      expect(state.push).not.toHaveBeenCalled();
+    } finally {
+      fork.hidePurchases = false;
+    }
   });
 
   it('opens the sub-page for a subscriber', () => {

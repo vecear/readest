@@ -4,6 +4,7 @@ import { useAuth } from '@/context/AuthContext';
 import { useAppRouter } from '@/hooks/useAppRouter';
 import { isCustomTTSAllowed } from '@/utils/access';
 import { navigateToLogin, navigateToProfile } from '@/utils/nav';
+import { FORK_HIDE_PURCHASES } from '@/utils/fork';
 import { useReaderStore } from '@/store/readerStore';
 import { useSettingsStore } from '@/store/settingsStore';
 import { useResetViewSettings } from '@/hooks/useResetSettings';
@@ -266,7 +267,8 @@ const TTSPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterReset }
         <NavigationRow
           title={_('Custom TTS Services')}
           status={_('Use your own OpenAI-compatible speech service')}
-          badge={hasPremium ? undefined : _('Premium')}
+          badge={hasPremium || FORK_HIDE_PURCHASES ? undefined : _('Premium')}
+          disabled={FORK_HIDE_PURCHASES && !hasPremium}
           onClick={handleOpenCustomServices}
           data-setting-id='settings.tts.customServices'
         />

@@ -37,6 +37,14 @@ vi.mock('@/services/environment', async (importOriginal) => ({
   isTauriAppPlatform: () => true,
   isWebAppPlatform: () => false,
 }));
+// Personal fork switch, read through a getter so each test picks the behavior.
+const fork = vi.hoisted(() => ({ hidePurchases: false }));
+vi.mock('@/utils/fork', () => ({
+  FORK_DISABLE_OFFICIAL_UPDATES: true,
+  get FORK_HIDE_PURCHASES() {
+    return fork.hidePurchases;
+  },
+}));
 vi.mock('@/app/opds/components/CatalogManager', () => ({ CatalogManager: () => null }));
 // Personal fork ships CLOUD_SYNC_REQUIRES_PREMIUM = false; these tests cover the
 // paywall-on behavior, so force the gate back to the plan check.
@@ -59,6 +67,7 @@ afterEach(() => {
   cleanup();
   push.mockClear();
   auth.user = null;
+  fork.hidePurchases = false;
 });
 
 describe('IntegrationsPanel premium cloud-sync rows', () => {
@@ -75,5 +84,28 @@ describe('IntegrationsPanel premium cloud-sync rows', () => {
     fireEvent.click(screen.getByRole('button', { name: title }));
     expect(push).toHaveBeenCalledTimes(1);
     expect(push.mock.calls[0]![0]).toMatch(/^\/user\?redirect=/);
+  });
+});
+
+describe('IntegrationsPanel premium cloud-sync rows in the personal fork', () => {
+  it('shows the Premium badge on the official build', () => {
+    auth.user = { id: 'u1' };
+    render(<IntegrationsPanel />);
+    expect(screen.getAllByText('Premium').length).toBe(premiumRows.length);
+  });
+
+  it('shows no Premium badge', () => {
+    fork.hidePurchases = true;
+    auth.user = { id: 'u1' };
+    render(<IntegrationsPanel />);
+    expect(screen.queryByText('Premium')).toBeNull();
+  });
+
+  it.each(premiumRows)('never routes %s to the plans page', (title) => {
+    fork.hidePurchases = true;
+    auth.user = { id: 'u1' };
+    render(<IntegrationsPanel />);
+    fireEvent.click(screen.getByRole('button', { name: title }));
+    expect(push).not.toHaveBeenCalled();
   });
 });

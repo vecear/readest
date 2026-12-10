@@ -2,6 +2,17 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { act, renderHook, waitFor } from '@testing-library/react';
 
+// These tests cover the official behavior; the personal fork hides purchase
+// entry points (see src/utils/fork.ts). Read through a getter so a test can
+// switch the fork behavior on.
+const fork = vi.hoisted(() => ({ hidePurchases: false }));
+vi.mock('@/utils/fork', () => ({
+  FORK_DISABLE_OFFICIAL_UPDATES: true,
+  get FORK_HIDE_PURCHASES() {
+    return fork.hidePurchases;
+  },
+}));
+
 const { generateTextMock, getFromCacheMock, storeInCacheMock, isTauriMock, auth, h } = vi.hoisted(
   () => ({
     generateTextMock: vi.fn(),
@@ -126,6 +137,17 @@ describe('custom translators in the registry and useTranslator', () => {
     expect(getTranslatorDisplayLabel(custom, true, false, (s) => s)).toBe('My LLM (Premium)');
     const builtIn = getTranslators().find((t) => t.name === 'google')!;
     expect(isTranslatorAvailable(builtIn, true, false)).toBe(true);
+  });
+
+  it('personal fork: a premium-only translator stays unavailable without a Premium tag', () => {
+    fork.hidePurchases = true;
+    try {
+      const custom = getTranslators().find((t) => t.name === 'custom:llm')!;
+      expect(isTranslatorAvailable(custom, true, false)).toBe(false);
+      expect(getTranslatorDisplayLabel(custom, true, false, (s) => s)).toBe('My LLM');
+    } finally {
+      fork.hidePurchases = false;
+    }
   });
 
   it('falls back to a built-in translator for a free user who picked a custom one', async () => {

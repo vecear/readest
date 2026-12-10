@@ -11,6 +11,17 @@ import { render, cleanup, screen } from '@testing-library/react';
  * surface. The row itself is the control, so the box is decorative.
  */
 
+// These tests cover the official behavior; the personal fork hides purchase
+// entry points (see src/utils/fork.ts). Read through a getter so a test can
+// switch the fork behavior on.
+const fork = vi.hoisted(() => ({ hidePurchases: false }));
+vi.mock('@/utils/fork', () => ({
+  FORK_DISABLE_OFFICIAL_UPDATES: true,
+  get FORK_HIDE_PURCHASES() {
+    return fork.hidePurchases;
+  },
+}));
+
 vi.mock('@/hooks/useTranslation', () => ({
   useTranslation: () => (s: string, o?: Record<string, unknown>) =>
     s.replace(/\{\{(\w+)\}\}/g, (_m, k) => String(o?.[k] ?? '')),
@@ -73,6 +84,18 @@ describe('ReceiveRequestDialog pairing opt-in', () => {
     expect(box!.disabled).toBe(false);
     expect(box!.checked).toBe(false);
     expect(box!.className).toContain('border-base-content/45');
+  });
+
+  it('personal fork: shows no locked Premium pairing teaser to a free account', () => {
+    fork.hidePurchases = true;
+    try {
+      renderDialog();
+      expect(screen.queryByText('Premium')).toBeNull();
+      expect(screen.queryByText('Always accept from Readest')).toBeNull();
+      expect(document.querySelector('input[type="checkbox"]')).toBeNull();
+    } finally {
+      fork.hidePurchases = false;
+    }
   });
 
   it('passes the book count to the title so i18next can pluralise it', () => {

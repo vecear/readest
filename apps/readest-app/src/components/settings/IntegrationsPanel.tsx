@@ -48,6 +48,7 @@ import { getMicrosoftClientId } from '@/services/sync/providers/onedrive/buildOn
 import { isICloudSupportedPlatform } from '@/services/sync/providers/icloud/buildICloudProvider';
 import { getICloudContainerStatus } from '@/utils/bridge';
 import { navigateToLogin, navigateToProfile } from '@/utils/nav';
+import { FORK_HIDE_PURCHASES } from '@/utils/fork';
 import { eventDispatcher } from '@/utils/event';
 import ABSForm from './integrations/ABSForm';
 import BookOrbitForm from './integrations/BookOrbitForm';
@@ -170,21 +171,24 @@ const IntegrationsPanel: React.FC = () => {
   // back on. The `?? 'free'` keeps the (re-gated) loading state non-premium.
   const { userProfilePlan, customizationPurchased } = useQuotaStats();
   const isCloudSyncPremium = isCloudSyncAllowed(userProfilePlan ?? 'free', customizationPurchased);
-  const premiumBadge = shouldShowCloudProviderBadge({
-    signedIn: !!user,
-    planLoading: userProfilePlan === undefined,
-    isPremium: isCloudSyncPremium,
-  })
-    ? _('Premium')
-    : undefined;
+  const premiumBadge =
+    !FORK_HIDE_PURCHASES &&
+    shouldShowCloudProviderBadge({
+      signedIn: !!user,
+      planLoading: userProfilePlan === undefined,
+      isPremium: isCloudSyncPremium,
+    })
+      ? _('Premium')
+      : undefined;
 
   const [subPage, setSubPage] = useState<SubPage>(null);
   // Signed out goes straight to sign-in: /user would show "Loading profile..."
   // before bouncing to /auth (#7755).
   const openPremiumProvider = (page: SubPage) => {
     if (isCloudSyncPremium) setSubPage(page);
-    else if (user) navigateToProfile(router);
-    else navigateToLogin(router);
+    else if (user) {
+      if (!FORK_HIDE_PURCHASES) navigateToProfile(router);
+    } else navigateToLogin(router);
   };
   const flowConnectors = useFlowConnectors();
   const flowState = useFlowState();

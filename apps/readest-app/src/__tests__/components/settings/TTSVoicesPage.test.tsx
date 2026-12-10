@@ -4,6 +4,17 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import type { TTSVoicesGroup } from '@/services/tts/types';
 import type { VoiceLibrary } from '@/services/tts/voiceLibrary';
 
+// These tests cover the official behavior; the personal fork hides purchase
+// entry points (see src/utils/fork.ts). Read through a getter so a test can
+// switch the fork behavior on.
+const fork = vi.hoisted(() => ({ hidePurchases: false }));
+vi.mock('@/utils/fork', () => ({
+  FORK_DISABLE_OFFICIAL_UPDATES: true,
+  get FORK_HIDE_PURCHASES() {
+    return fork.hidePurchases;
+  },
+}));
+
 const state = vi.hoisted(() => ({
   user: { id: 'u' } as { id: string } | null,
   push: vi.fn(),

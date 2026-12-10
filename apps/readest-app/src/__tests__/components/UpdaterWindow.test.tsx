@@ -99,7 +99,19 @@ vi.mock('next/image', () => ({ default: () => null }));
 vi.mock('@/components/Dialog', () => ({
   default: ({ children }: { children: ReactNode }) => children,
 }));
-vi.mock('@/components/Link', () => ({ default: () => null }));
+vi.mock('@/components/Link', () => ({
+  default: ({ href, children }: { href: string; children: ReactNode }) => (
+    <a href={href}>{children}</a>
+  ),
+}));
+// Personal fork switch, read through a getter so each test picks the behavior.
+const fork = vi.hoisted(() => ({ disableUpdates: false }));
+vi.mock('@/utils/fork', () => ({
+  get FORK_DISABLE_OFFICIAL_UPDATES() {
+    return fork.disableUpdates;
+  },
+  FORK_HIDE_PURCHASES: true,
+}));
 
 import { UpdaterContent } from '@/components/UpdaterWindow';
 import { tauriDownload } from '@/utils/transfer';
@@ -127,6 +139,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  fork.disableUpdates = false;
 });
 
 describe('UpdaterContent — auto-translated changelog', () => {
@@ -354,5 +367,32 @@ describe('UpdaterContent — download readout', () => {
     await report(20);
     expect(shownValue()).toBe('20');
     expect(screen.getByText('Downloading 20 MB of 100 MB')).toBeTruthy();
+  });
+});
+
+describe('UpdaterContent — store links in the personal fork', () => {
+  const storeLinks = () =>
+    Array.from(document.querySelectorAll('a')).filter((a) =>
+      /play\.google\.com|apps\.apple\.com/.test(a.getAttribute('href') ?? ''),
+    );
+
+  it('links an Android reader to the official Play Store listing (official behavior)', async () => {
+    mockOS = 'android';
+    render(<UpdaterContent checkUpdate={false} latestVersion='0.11.18' lastVersion='0.11.0' />);
+
+    await waitFor(() => expect(screen.getByText('First feature')).toBeTruthy());
+    expect(storeLinks().map((a) => a.getAttribute('href'))).toEqual([
+      'https://play.google.com/store/apps/details?id=com.bilingify.readest',
+    ]);
+  });
+
+  it('never links to an official store listing', async () => {
+    fork.disableUpdates = true;
+    mockOS = 'android';
+    render(<UpdaterContent checkUpdate={false} latestVersion='0.11.18' lastVersion='0.11.0' />);
+
+    await waitFor(() => expect(screen.getByText('First feature')).toBeTruthy());
+    expect(storeLinks()).toEqual([]);
+    expect(screen.queryByText('Check Update')).toBeNull();
   });
 });

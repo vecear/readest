@@ -5,6 +5,17 @@ import { renderHook } from '@testing-library/react';
 import type { Book } from '@/types/book';
 import type { UserPlan } from '@/types/quota';
 
+// These tests cover the official behavior; the personal fork hides purchase
+// entry points (see src/utils/fork.ts). Read through a getter so a test can
+// switch the fork behavior on.
+const fork = vi.hoisted(() => ({ hidePurchases: false }));
+vi.mock('@/utils/fork', () => ({
+  FORK_DISABLE_OFFICIAL_UPDATES: true,
+  get FORK_HIDE_PURCHASES() {
+    return fork.hidePurchases;
+  },
+}));
+
 const state = vi.hoisted(() => ({
   user: { id: 'u1' } as { id: string } | null,
   plan: 'free' as UserPlan | undefined,
@@ -58,6 +69,21 @@ describe('useAbsOfflineDownload', () => {
 
     expect(queueAbsOfflineDownload).not.toHaveBeenCalled();
     expect(navigateToProfile).toHaveBeenCalled();
+  });
+
+  it('personal fork: no Premium label and no route to the plans page', () => {
+    fork.hidePurchases = true;
+    try {
+      const { result } = renderHook(() => useAbsOfflineDownload());
+
+      expect(result.current.offlinePremiumLabel).toBeUndefined();
+      result.current.handleBookOfflineDownload(book);
+
+      expect(queueAbsOfflineDownload).not.toHaveBeenCalled();
+      expect(navigateToProfile).not.toHaveBeenCalled();
+    } finally {
+      fork.hidePurchases = false;
+    }
   });
 
   it('routes a signed-out user to sign in', () => {

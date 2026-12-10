@@ -14,6 +14,7 @@ import {
   isEmailInPlan,
 } from '@/utils/access';
 import { navigateToLogin, navigateToProfile } from '@/utils/nav';
+import { FORK_HIDE_PURCHASES } from '@/utils/fork';
 import { eventDispatcher } from '@/utils/event';
 import type { UserPlan } from '@/types/quota';
 import type { DBSendAllowedSender, DBSendInboxItem } from '@/types/sendRecords';
@@ -245,13 +246,15 @@ const SendToReadestForm: React.FC<SendToReadestFormProps> = ({ onBack }) => {
                 'Forward attachments and articles to your private Readest address. Available on the Plus, Pro, and Lifetime plans.',
               )}
             </p>
-            <button
-              type='button'
-              className='btn btn-contrast btn-sm mt-1'
-              onClick={() => navigateToProfile(router)}
-            >
-              {_('View plans')}
-            </button>
+            {!FORK_HIDE_PURCHASES && (
+              <button
+                type='button'
+                className='btn btn-contrast btn-sm mt-1'
+                onClick={() => navigateToProfile(router)}
+              >
+                {_('View plans')}
+              </button>
+            )}
             <p className='text-base-content/55 mt-2 max-w-sm text-xs leading-relaxed'>
               {_(
                 'You can still clip articles for free with the in-app Send button, the mobile Share menu, or the browser extension.',

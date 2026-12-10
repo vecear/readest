@@ -38,6 +38,7 @@ import { useResponsiveSize } from '@/hooks/useResponsiveSize';
 import { useQuotaStats } from '@/hooks/useQuotaStats';
 import { isTTSCacheAllowed } from '@/utils/access';
 import { navigateToLogin, navigateToProfile } from '@/utils/nav';
+import { FORK_HIDE_PURCHASES } from '@/utils/fork';
 import { formatPlaybackTime } from '@/utils/time';
 import { useVoicePreview } from '@/hooks/useVoicePreview';
 import { getBookProgress } from '@/store/readerProgressStore';
@@ -871,7 +872,8 @@ const TTSPlayerSheet = ({
               type='button'
               aria-label={_('Offline Audio')}
               onClick={handleOpenDownloads}
-              className='not-eink:bg-base-200 eink-bordered flex w-full items-center gap-3 rounded-xl px-3 py-2.5'
+              disabled={FORK_HIDE_PURCHASES && !isDownloadPremium}
+              className='not-eink:bg-base-200 eink-bordered flex w-full items-center gap-3 rounded-xl px-3 py-2.5 disabled:cursor-not-allowed disabled:opacity-50'
             >
               <MdOutlineFileDownload size={iconSize24} className='shrink-0' />
               <div className='flex min-w-0 flex-1 flex-col items-start'>
@@ -886,7 +888,7 @@ const TTSPlayerSheet = ({
                       })}
                 </span>
               </div>
-              {premiumBadge && (
+              {premiumBadge && !FORK_HIDE_PURCHASES && (
                 <span className='badge badge-sm badge-ghost shrink-0'>{premiumBadge}</span>
               )}
               <MdChevronRight size={iconSize24} className='shrink-0 rtl:-scale-x-100' />

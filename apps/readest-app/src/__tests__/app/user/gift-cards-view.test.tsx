@@ -8,6 +8,17 @@ import ProfilePage from '@/app/user/page';
 
 const STRIPE_RETURN = { section: 'gifts', session_id: 'cs_returning' };
 
+// These tests cover the official behavior; the personal fork hides purchase
+// entry points (see src/utils/fork.ts). Read through a getter so a test can
+// switch the fork behavior on.
+const fork = vi.hoisted(() => ({ hidePurchases: false }));
+vi.mock('@/utils/fork', () => ({
+  FORK_DISABLE_OFFICIAL_UPDATES: true,
+  get FORK_HIDE_PURCHASES() {
+    return fork.hidePurchases;
+  },
+}));
+
 const mocks = vi.hoisted(() => ({
   fetchGiftPrices: vi.fn().mockResolvedValue([]),
   fetchGiftCards: vi.fn(),

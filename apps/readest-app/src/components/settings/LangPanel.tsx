@@ -23,6 +23,7 @@ import { useCustomTranslatorStore } from '@/store/customTranslatorStore';
 import { getLocale } from '@/utils/misc';
 import { isCustomTranslatorAllowed } from '@/utils/access';
 import { navigateToLogin, navigateToProfile } from '@/utils/nav';
+import { FORK_HIDE_PURCHASES } from '@/utils/fork';
 import { useResetViewSettings } from '@/hooks/useResetSettings';
 import {
   MIN_TRANSLATION_OPACITY,
@@ -547,7 +548,8 @@ const LangPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterReset 
         </SettingsRow>
         <NavigationRow
           title={_('Custom Translators')}
-          badge={hasPremium ? undefined : _('Premium')}
+          badge={hasPremium || FORK_HIDE_PURCHASES ? undefined : _('Premium')}
+          disabled={FORK_HIDE_PURCHASES && !hasPremium}
           onClick={handleOpenCustomTranslators}
           data-setting-id='settings.language.customTranslators'
         />

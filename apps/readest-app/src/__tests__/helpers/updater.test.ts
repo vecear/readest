@@ -61,6 +61,15 @@ vi.mock('@/services/constants', () => ({
   READEST_NIGHTLY_UPDATER_FILE: 'https://example.com/nightly/latest.json',
 }));
 
+// Personal fork switch, read through a getter so each test picks the behavior.
+const fork = vi.hoisted(() => ({ disableUpdates: false }));
+vi.mock('@/utils/fork', () => ({
+  get FORK_DISABLE_OFFICIAL_UPDATES() {
+    return fork.disableUpdates;
+  },
+  FORK_HIDE_PURCHASES: true,
+}));
+
 import {
   checkForAppUpdates,
   checkAppReleaseNotes,
@@ -80,6 +89,7 @@ beforeEach(() => {
   localStorage.clear();
   mockIsTauriAppPlatform = false;
   mockAppVersion = '1.0.0';
+  fork.disableUpdates = false;
   MockWebviewWindowLastArgs.length = 0;
   vi.spyOn(console, 'log').mockImplementation(() => {});
   vi.spyOn(console, 'warn').mockImplementation(() => {});
@@ -641,5 +651,34 @@ describe('resolveNightlyUpdate — harness scenarios', () => {
       mkFetch(buildNightlyManifest(), buildStableManifest()) as never,
     );
     expect(r).toBeNull();
+  });
+});
+
+describe('updater in the personal fork', () => {
+  beforeEach(() => {
+    fork.disableUpdates = true;
+  });
+
+  test('checkForAppUpdates never contacts the official update channel', async () => {
+    mockOsType.mockReturnValue('android');
+    mockOsArch.mockReturnValue('aarch64');
+
+    await expect(checkForAppUpdates(dummyTranslate, false)).resolves.toBe(false);
+    await expect(checkForAppUpdates(dummyTranslate, false, 'nightly')).resolves.toBe(false);
+    expect(mockCheck).not.toHaveBeenCalled();
+    expect(mockTauriFetch).not.toHaveBeenCalled();
+    expect(mockSetUpdaterWindowVisible).not.toHaveBeenCalled();
+  });
+
+  test('checkAppReleaseNotes never fetches or shows the official release notes', async () => {
+    mockAppVersion = '2.0.0';
+    setLastShownReleaseNotesVersion('1.0.0');
+    const mockFetchFn = vi.fn().mockResolvedValue({ ok: true });
+    vi.stubGlobal('fetch', mockFetchFn);
+
+    await expect(checkAppReleaseNotes(true)).resolves.toBe(false);
+    await expect(checkAppReleaseNotes(false)).resolves.toBe(false);
+    expect(mockFetchFn).not.toHaveBeenCalled();
+    expect(mockSetUpdaterWindowVisible).not.toHaveBeenCalled();
   });
 });

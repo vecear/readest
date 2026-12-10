@@ -21,6 +21,15 @@ const mocks = vi.hoisted(() => ({
   } | null,
 }));
 
+// Personal fork switch, read through a getter so each test picks the behavior.
+const fork = vi.hoisted(() => ({ hidePurchases: false }));
+vi.mock('@/utils/fork', () => ({
+  FORK_DISABLE_OFFICIAL_UPDATES: true,
+  get FORK_HIDE_PURCHASES() {
+    return fork.hidePurchases;
+  },
+}));
+
 vi.mock('@/hooks/useAppRouter', () => ({ useAppRouter: () => mocks.router }));
 vi.mock('@/hooks/useTranslation', () => ({ useTranslation: () => (key: string) => key }));
 vi.mock('@/hooks/useResponsiveSize', () => ({ useResponsiveSize: (size: number) => size }));
@@ -117,6 +126,7 @@ afterEach(() => {
   cleanup();
   vi.clearAllMocks();
   mocks.aiCredits = null;
+  fork.hidePurchases = false;
 });
 
 it('opens each Account menu entry on the account page', () => {
@@ -158,4 +168,18 @@ it('drops Data Sync from Advanced Settings, now Sync Settings under Account', ()
 
   expect(screen.getByText('Advanced Settings')).toBeTruthy();
   expect(screen.queryByText('Data Sync')).toBeNull();
+});
+
+it('offers the Premium upgrade to a free account (official behavior)', () => {
+  render(<SettingsMenu onPullLibrary={vi.fn()} setIsDropdownOpen={mocks.setIsDropdownOpen} />);
+
+  expect(screen.getByText('Upgrade to Readest Premium')).toBeTruthy();
+});
+
+it('drops the Premium upgrade item in the personal fork', () => {
+  fork.hidePurchases = true;
+  render(<SettingsMenu onPullLibrary={vi.fn()} setIsDropdownOpen={mocks.setIsDropdownOpen} />);
+
+  expect(screen.queryByText('Upgrade to Readest Premium')).toBeNull();
+  expect(screen.getByText('About Readest')).toBeTruthy();
 });

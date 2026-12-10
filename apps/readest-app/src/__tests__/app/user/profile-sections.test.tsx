@@ -10,6 +10,15 @@ const mocks = vi.hoisted(() => ({
   router: { push: vi.fn(), replace: vi.fn(), back: vi.fn() },
 }));
 
+// Personal fork switch, read through a getter so each test picks the behavior.
+const fork = vi.hoisted(() => ({ hidePurchases: false }));
+vi.mock('@/utils/fork', () => ({
+  FORK_DISABLE_OFFICIAL_UPDATES: true,
+  get FORK_HIDE_PURCHASES() {
+    return fork.hidePurchases;
+  },
+}));
+
 vi.mock('next/navigation', () => ({ useSearchParams: () => mocks.params }));
 vi.mock('@/hooks/useAppRouter', () => ({ useAppRouter: () => mocks.router }));
 vi.mock('@/store/readerStore', () => ({
@@ -63,7 +72,9 @@ vi.mock('@/app/user/components/UsageStats', () => ({
     </>
   ),
 }));
-vi.mock('@/app/user/components/PlansComparison', () => ({ default: () => null }));
+vi.mock('@/app/user/components/PlansComparison', () => ({
+  default: () => <div>plans comparison</div>,
+}));
 vi.mock('@/app/user/components/AccountActions', () => ({
   default: ({ onManageSync }: { onManageSync: () => void }) => (
     <button type='button' onClick={onManageSync}>
@@ -83,12 +94,15 @@ vi.mock('@/app/user/components/SyncCategoriesSection', () => ({
   SyncCategoriesSection: () => <div>sync categories section</div>,
 }));
 vi.mock('@/app/user/components/Checkout', () => ({ default: () => null }));
-vi.mock('@/app/user/components/gift/GiftCardsSection', () => ({ default: () => null }));
+vi.mock('@/app/user/components/gift/GiftCardsSection', () => ({
+  default: ({ view }: { view: string }) => <div>gift cards {view}</div>,
+}));
 
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
   mocks.aiCredits = null;
+  fork.hidePurchases = false;
 });
 
 const goBack = () => fireEvent.click(screen.getByRole('button', { name: 'Go Back' }));
@@ -133,4 +147,30 @@ it("shows this week's AI credits in the usage card", () => {
   render(<ProfilePage />);
 
   expect(screen.getByText('AI Credits')).toBeTruthy();
+});
+
+it('shows the plans on the account page (official behavior)', () => {
+  mocks.params = new URLSearchParams({ redirect: '/library' });
+  render(<ProfilePage />);
+
+  expect(screen.getByText('plans comparison')).toBeTruthy();
+});
+
+it('drops the plans but keeps the account in the personal fork', () => {
+  fork.hidePurchases = true;
+  mocks.params = new URLSearchParams({ redirect: '/library' });
+  render(<ProfilePage />);
+
+  expect(screen.queryByText('plans comparison')).toBeNull();
+  expect(screen.getByText('usage stats')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Manage Sync' })).toBeTruthy();
+});
+
+it('never opens the gift-buying view from section=gifts in the personal fork', () => {
+  fork.hidePurchases = true;
+  mocks.params = new URLSearchParams({ section: 'gifts', redirect: '/library' });
+  render(<ProfilePage />);
+
+  expect(screen.queryByText('gift cards give')).toBeNull();
+  expect(screen.getByText('usage stats')).toBeTruthy();
 });

@@ -60,6 +60,7 @@ import { detectViewTransitionGroup, detectViewTransitionsAPI } from '@/utils/vie
 import { useLibraryStore } from '@/store/libraryStore';
 
 import { BaseAppService } from './appService';
+import { FORK_DISABLE_OFFICIAL_UPDATES } from '@/utils/fork';
 import {
   buildCoverThumbnailRequests,
   COVER_THUMBNAIL_CACHE_DIR,
@@ -618,6 +619,7 @@ export class NativeAppService extends BaseAppService {
   override hasSafeAreaInset = OS_TYPE === 'ios' || OS_TYPE === 'android';
   override hasHaptics = OS_TYPE === 'ios' || OS_TYPE === 'android';
   override hasUpdater =
+    !FORK_DISABLE_OFFICIAL_UPDATES &&
     OS_TYPE !== 'ios' &&
     !process.env['NEXT_PUBLIC_DISABLE_UPDATER'] &&
     !window.__READEST_UPDATER_DISABLED;

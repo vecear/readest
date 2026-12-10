@@ -22,6 +22,17 @@ const saveFile = vi.fn(async () => true);
 const push = vi.fn();
 const appService = { saveFile, isAndroidApp: false };
 
+// These tests cover the official behavior; the personal fork hides purchase
+// entry points (see src/utils/fork.ts). Read through a getter so a test can
+// switch the fork behavior on.
+const fork = vi.hoisted(() => ({ hidePurchases: false }));
+vi.mock('@/utils/fork', () => ({
+  FORK_DISABLE_OFFICIAL_UPDATES: true,
+  get FORK_HIDE_PURCHASES() {
+    return fork.hidePurchases;
+  },
+}));
+
 const anki = vi.hoisted(() => ({
   ankiStatus: vi.fn(),
   ankiRequestPermission: vi.fn(),
@@ -1483,6 +1494,24 @@ describe('VocabularyView Anki link', () => {
       'Premium',
     );
     expect(anki.ankiStatus).toHaveBeenCalledTimes(1);
+  });
+
+  it('personal fork: a free account sees no Premium badge and is not sent to the plans page', async () => {
+    fork.hidePurchases = true;
+    try {
+      account.plan = 'free';
+      renderWithMenu();
+      const sync = await syncButton();
+      fireEvent.click(sync);
+      expect(push).not.toHaveBeenCalled();
+      openMenu('More');
+      expect(screen.getByRole('menuitem', { name: /Import Anki Deck/ }).textContent).not.toContain(
+        'Premium',
+      );
+      expect(screen.queryByText('Premium')).toBeNull();
+    } finally {
+      fork.hidePurchases = false;
+    }
   });
 
   it('imports a deck from the menu, bringing a mature new word in as Mastered', async () => {

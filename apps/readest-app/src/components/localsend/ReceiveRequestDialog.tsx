@@ -10,6 +10,7 @@ import type { ReceiveRequest } from '@/services/localsend/types';
 import { isNearbyPairingAllowed } from '@/utils/access';
 import { formatBytes } from '@/utils/book';
 import { navigateToLogin, navigateToProfile } from '@/utils/nav';
+import { FORK_HIDE_PURCHASES } from '@/utils/fork';
 import Alert from '@/components/Alert';
 import clsx from 'clsx';
 
@@ -141,7 +142,7 @@ const ReceiveRequestDialog: React.FC<ReceiveRequestDialogProps> = ({
               </span>
             </label>
           )}
-          {pairLocked && (
+          {pairLocked && !FORK_HIDE_PURCHASES && (
             <button type='button' className={clsx(PAIR_ROW, 'mt-2 w-full')} onClick={openUpgrade}>
               {/* Decorative, never `disabled`: daisyUI drops a disabled box to
                   `opacity: .2` on top of an already 20%-opacity border, which

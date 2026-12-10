@@ -13,6 +13,17 @@ import {
 // One key with a real translation, so a name that must stay literal can be told
 // from one that is translated.
 const TRANSLATIONS: Record<string, string> = { Cherry: 'Cerise' };
+// These tests cover the official behavior; the personal fork hides purchase
+// entry points (see src/utils/fork.ts). Read through a getter so a test can
+// switch the fork behavior on.
+const fork = vi.hoisted(() => ({ hidePurchases: false }));
+vi.mock('@/utils/fork', () => ({
+  FORK_DISABLE_OFFICIAL_UPDATES: true,
+  get FORK_HIDE_PURCHASES() {
+    return fork.hidePurchases;
+  },
+}));
+
 vi.mock('@/hooks/useTranslation', () => ({
   useTranslation: () => (key: string, opts?: Record<string, unknown>) =>
     opts
@@ -955,6 +966,55 @@ describe('TTSPlayerSheet', () => {
     expect(props.onClose).toHaveBeenCalled();
     // The premium chapters view must not open for a free user.
     expect(screen.queryByText('chapters-view')).toBeNull();
+  });
+
+  test('personal fork: offline audio row shows no Premium badge and routes nowhere', () => {
+    fork.hidePurchases = true;
+    try {
+      mockQuota.userProfilePlan = 'free';
+      const props = makeProps({ downloads: makeDownloads() });
+      render(<TTSPlayerSheet {...props} />);
+      expect(screen.queryByText('Premium')).toBeNull();
+      const row = screen.getByLabelText('Offline Audio') as HTMLButtonElement;
+      expect(row.disabled).toBe(true);
+      fireEvent.click(row);
+      expect(routerPush).not.toHaveBeenCalled();
+      expect(screen.queryByText('chapters-view')).toBeNull();
+    } finally {
+      fork.hidePurchases = false;
+    }
+  });
+
+  test('personal fork: a Readest voice the plan lacks is unavailable, with no tier badge or upgrade route', async () => {
+    fork.hidePurchases = true;
+    try {
+      const groups = [
+        {
+          id: 'readest-tts',
+          name: 'Readest Voice',
+          voices: [
+            {
+              id: 'omnivoice:clara',
+              name: 'Clara',
+              lang: 'en-US',
+              tier: 'pro' as const,
+              disabled: true,
+            },
+          ],
+        },
+      ];
+      const props = makeProps({ onGetVoices: vi.fn().mockResolvedValue(groups) });
+      render(<TTSPlayerSheet {...props} />);
+      fireEvent.click(screen.getByLabelText('Voice'));
+      const name = await waitFor(() => screen.getByText('Clara'));
+      expect(screen.queryByText('Pro')).toBeNull();
+      expect((name.closest('button') as HTMLButtonElement).disabled).toBe(true);
+      fireEvent.click(name);
+      expect(props.onSetVoice).not.toHaveBeenCalled();
+      expect(routerPush).not.toHaveBeenCalled();
+    } finally {
+      fork.hidePurchases = false;
+    }
   });
 
   test('offline audio row: a signed-out user is routed to sign-in', () => {

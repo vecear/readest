@@ -1,5 +1,6 @@
 import { useCustomTranslatorStore } from '@/store/customTranslatorStore';
 import { TranslationProvider } from '../types';
+import { FORK_HIDE_PURCHASES } from '@/utils/fork';
 import { createCustomTranslator } from '../custom';
 import { deeplProvider } from './deepl';
 import { azureProvider } from './azure';
@@ -86,6 +87,7 @@ export const getTranslatorDisplayLabel = (
       : `${translator.label}`;
   }
   if (translator.premiumRequired && !hasPremium) {
+    if (FORK_HIDE_PURCHASES) return translator.label;
     return `${translator.label} (${_('Premium')})`;
   }
   if (translator.authRequired && !hasToken) {

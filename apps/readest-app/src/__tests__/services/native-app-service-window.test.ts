@@ -407,3 +407,28 @@ describe('NativeAppService folder import', () => {
     expect(invokeMock).not.toHaveBeenCalledWith('allow_paths_in_scopes', expect.anything());
   });
 });
+
+describe('NativeAppService updater in the personal fork', () => {
+  afterEach(() => {
+    vi.doUnmock('@/utils/fork');
+    vi.unstubAllEnvs();
+  });
+
+  test('the official build keeps the updater on Windows and Android', async () => {
+    vi.stubEnv('NEXT_PUBLIC_DISABLE_UPDATER', '');
+    vi.doMock('@/utils/fork', () => ({
+      FORK_DISABLE_OFFICIAL_UPDATES: false,
+      FORK_HIDE_PURCHASES: false,
+    }));
+    for (const os of ['windows', 'android'] as const) {
+      expect((await loadServiceWithOS(os)).hasUpdater).toBe(true);
+    }
+  });
+
+  test('the fork never enables the official updater, even without the build-time switch', async () => {
+    vi.stubEnv('NEXT_PUBLIC_DISABLE_UPDATER', '');
+    for (const os of ['windows', 'android', 'macos', 'linux'] as const) {
+      expect((await loadServiceWithOS(os)).hasUpdater).toBe(false);
+    }
+  });
+});

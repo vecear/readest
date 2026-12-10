@@ -4,8 +4,17 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import AccountActions from '@/app/user/components/AccountActions';
 import type { UserPlan } from '@/types/quota';
 
+const env = vi.hoisted(() => ({ hasIAP: false }));
 vi.mock('@/context/EnvContext', () => ({
-  useEnv: () => ({ appService: { hasIAP: false } }),
+  useEnv: () => ({ appService: { hasIAP: env.hasIAP } }),
+}));
+// Personal fork switch, read through a getter so each test picks the behavior.
+const fork = vi.hoisted(() => ({ hidePurchases: false }));
+vi.mock('@/utils/fork', () => ({
+  FORK_DISABLE_OFFICIAL_UPDATES: true,
+  get FORK_HIDE_PURCHASES() {
+    return fork.hidePurchases;
+  },
 }));
 vi.mock('@/hooks/useTranslation', () => ({
   useTranslation:
@@ -47,7 +56,11 @@ const confirmButton = () =>
   screen.getByRole('button', { name: 'Delete Permanently' }) as HTMLButtonElement;
 const confirmationInput = () => screen.getByRole('textbox', { name: 'Type DELETE to confirm' });
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  env.hasIAP = false;
+  fork.hidePurchases = false;
+});
 
 describe('account deletion confirmation (#7251)', () => {
   it('identifies the account and its plan inside the confirmation', () => {
@@ -202,5 +215,45 @@ describe('sign-in details', () => {
     expect(screen.getByRole('button', { name: 'Change Email' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Reset Password' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Update Email' })).toBeNull();
+  });
+});
+
+describe('personal fork', () => {
+  const renderIAP = () =>
+    render(
+      <AccountActions
+        userEmail='reader@example.test'
+        planName='free plan'
+        userPlan='free'
+        customizationPurchased={false}
+        iapAvailable
+        onLogout={vi.fn()}
+        onResetPassword={vi.fn()}
+        onUpdateEmail={vi.fn()}
+        onConfirmDelete={vi.fn()}
+        onConfirmDeleteAllBooks={vi.fn()}
+      />,
+    );
+
+  it('offers Restore Purchase on an IAP build (official behavior)', () => {
+    env.hasIAP = true;
+    renderIAP();
+    expect(screen.getByRole('button', { name: 'Restore Purchase' })).toBeTruthy();
+  });
+
+  it('drops Restore Purchase on an IAP build', () => {
+    fork.hidePurchases = true;
+    env.hasIAP = true;
+    renderIAP();
+    expect(screen.queryByRole('button', { name: 'Restore Purchase' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Sign Out' })).toBeTruthy();
+  });
+
+  it('drops Manage Subscription for a paying holder but keeps the account actions', () => {
+    fork.hidePurchases = true;
+    renderActions('pro');
+    expect(screen.queryByRole('button', { name: 'Manage Subscription' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Sign Out' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Delete Account' })).toBeTruthy();
   });
 });

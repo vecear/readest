@@ -3,6 +3,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ViewSettings } from '@/types/book';
 
+// These tests cover the official behavior; the personal fork hides purchase
+// entry points (see src/utils/fork.ts). Read through a getter so a test can
+// switch the fork behavior on.
+const fork = vi.hoisted(() => ({ hidePurchases: false }));
+vi.mock('@/utils/fork', () => ({
+  FORK_DISABLE_OFFICIAL_UPDATES: true,
+  get FORK_HIDE_PURCHASES() {
+    return fork.hidePurchases;
+  },
+}));
+
 const state = vi.hoisted(() => ({
   uiLocale: 'ja',
   viewSettings: {
@@ -320,6 +331,23 @@ describe('TTSPanel custom TTS services premium gate', () => {
     fireEvent.click(getCustomServicesRow());
     expect(state.push).toHaveBeenCalledWith(expect.stringMatching(/^\/user\?redirect=/));
     expect(screen.queryByText('Add TTS Service')).toBeNull();
+  });
+
+  it('personal fork: a free user sees no Premium badge and no route to the plans page', () => {
+    fork.hidePurchases = true;
+    try {
+      state.token = sessionToken({ plan: 'free' });
+      state.user = { id: 'u' };
+      render(<TTSPanel bookKey='book-1' onRegisterReset={vi.fn()} />);
+
+      const row = getCustomServicesRow();
+      expect(row.textContent).not.toContain('Premium');
+      expect((row as HTMLButtonElement).disabled).toBe(true);
+      fireEvent.click(row);
+      expect(state.push).not.toHaveBeenCalled();
+    } finally {
+      fork.hidePurchases = false;
+    }
   });
 
   it('opens the services page for Full Customization', () => {

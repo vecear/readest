@@ -75,6 +75,15 @@ vi.mock('next/image', () => ({
   default: ({ alt }: { alt: string }) => <span>{alt}</span>,
 }));
 
+// Personal fork switch, read through a getter so each test picks the behavior.
+const fork = vi.hoisted(() => ({ disableUpdates: false }));
+vi.mock('@/utils/fork', () => ({
+  get FORK_DISABLE_OFFICIAL_UPDATES() {
+    return fork.disableUpdates;
+  },
+  FORK_HIDE_PURCHASES: true,
+}));
+
 vi.mock('@/components/SupportLinks', () => ({ default: () => null }));
 vi.mock('@/components/LegalLinks', () => ({ default: () => null }));
 vi.mock('@/components/Link', () => ({
@@ -264,5 +273,25 @@ describe('AboutWindow check update error auto-revert', () => {
     });
     expect(screen.queryByText('Error checking for updates')).toBeNull();
     expect(screen.getByRole('button', { name: 'Check Update' })).toBeTruthy();
+  });
+});
+
+describe('AboutWindow in the personal fork', () => {
+  afterEach(() => {
+    cleanup();
+    fork.disableUpdates = false;
+  });
+
+  it('offers Check Update on the official build', async () => {
+    await openDialog();
+    expect(screen.getByRole('button', { name: 'Check Update' })).toBeTruthy();
+  });
+
+  it('offers no Check Update entry', async () => {
+    fork.disableUpdates = true;
+    mockCheckForAppUpdates.mockClear();
+    await openDialog();
+    expect(screen.queryByRole('button', { name: 'Check Update' })).toBeNull();
+    expect(mockCheckForAppUpdates).not.toHaveBeenCalled();
   });
 });
