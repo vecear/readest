@@ -1,41 +1,56 @@
-import { MIN_TEXTBOX_WIDTH, type TextboxBox } from './model';
-import { ptToFontSize, TEXTBOX_FONT_PTS } from './style';
+import { TEXTBOX_LINE_HEIGHT, type TextboxBox } from './model';
 import { minTextboxWidth } from './width';
 
-/** A grip on a selected box: a side (width only) or a corner (scales the text). */
-export type TextboxHandle = 'w' | 'e' | 'nw' | 'ne' | 'sw' | 'se';
+/**
+ * A grip on a selected box: a corner, or the middle of a side. Grips change
+ * only the box's extent; its font size is the size menu's.
+ */
+export type TextboxHandle = 'nw' | 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w';
 
-export const TEXTBOX_HANDLES: readonly TextboxHandle[] = ['nw', 'ne', 'sw', 'se', 'w', 'e'];
+export const TEXTBOX_HANDLES: readonly TextboxHandle[] = [
+  'nw',
+  'ne',
+  'sw',
+  'se',
+  'n',
+  's',
+  'w',
+  'e',
+];
 
 export interface TextboxResizeStart {
   /** The box as it was when the grip was pressed. */
   box: TextboxBox;
-  /** Its height then, as a fraction of the page height (it follows the text). */
-  height: number;
   /** The page on screen, CSS px. */
   page: { width: number; height: number };
-  /** The page's width in points, for the range of font sizes. */
-  widthPt: number;
+  /**
+   * The height the box's text takes when wrapped to width `w`; both are page
+   * fractions (of the page width and page height).
+   */
+  contentHeight: (w: number) => number;
 }
 
-export type TextboxGeometry = Pick<TextboxBox, 'x' | 'y' | 'w' | 'fontSize'>;
+/** What a grip sets: the place and width, and the height for any grip but a side's. */
+export type TextboxGeometry = Pick<TextboxBox, 'x' | 'y' | 'w' | 'h'>;
 
 const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), max);
 
 /**
- * The box after its grip `handle` has been dragged `dx`, `dy` CSS px.
+ * The box after its grip `handle` has been dragged `dx`, `dy` CSS px. The
+ * edges the grip is on move; the opposite ones stay put. The font never
+ * changes.
  *
- * A side moves that edge, the other one held: only the width changes and the
- * text wraps to it, kept at least the minimum width and on the page.
+ * Width: at least the minimum width (a few characters), and the moving edge
+ * stops at the side of the page.
  *
- * A corner scales the box about the opposite corner, which stays put: the
- * font and width change together, so the text keeps its lines and the height
- * scales with them. The scale is the pointer's travel along the box's
- * diagonal, held so the font stays within the offered sizes and the box on
- * the page.
+ * Height (top and bottom grips and corners): set as the box's least height,
+ * at least one line and the height of its text at the new width, and the
+ * moving edge stops at the top or bottom of the page. The left and right
+ * grips leave the height as it was, so a box without one still follows its
+ * text.
  */
 export const resizeTextbox = (
-  { box, height, page, widthPt }: TextboxResizeStart,
+  { box, page, contentHeight }: TextboxResizeStart,
   handle: TextboxHandle,
   dx: number,
   dy: number,
@@ -44,46 +59,36 @@ export const resizeTextbox = (
   const right = x + w;
   const minW = minTextboxWidth(fontSize);
 
-  if (handle === 'e') {
-    const width = Math.max(Math.min(w + dx / page.width, 1 - x), minW);
-    return { x, y, w: width, fontSize };
+  let left = x;
+  let width = w;
+  if (handle.includes('e')) {
+    width = Math.max(Math.min(w + dx / page.width, 1 - x), minW);
+  } else if (handle.includes('w')) {
+    left = clamp(x + dx / page.width, 0, Math.max(0, right - minW));
+    width = Math.max(right - left, minW);
   }
-  if (handle === 'w') {
-    const left = clamp(x + dx / page.width, 0, Math.max(0, right - minW));
-    return { x: left, y, w: Math.max(right - left, minW), fontSize };
+  if (handle === 'e' || handle === 'w') return { x: left, y, w: width };
+
+  // The box's height on screen as the grip was pressed.
+  const shown = Math.max(box.h ?? 0, contentHeight(w));
+  const line = (fontSize * page.width * TEXTBOX_LINE_HEIGHT) / page.height;
+  const least = Math.max(line, contentHeight(width));
+  if (handle.startsWith('s')) {
+    // A box already past the bottom of the page is not pulled back up.
+    const most = Math.max(1 - y, shown);
+    return { x: left, y, w: width, h: Math.max(least, Math.min(shown + dy / page.height, most)) };
   }
-
-  if (!(w > 0) || !(fontSize > 0)) return { x, y, w, fontSize };
-  const sx = handle.includes('w') ? -1 : 1;
-  const sy = handle.startsWith('n') ? -1 : 1;
-  // The diagonal from the held corner to the grip, in CSS px.
-  const vx = sx * w * page.width;
-  const vy = sy * height * page.height;
-  const length2 = vx * vx + vy * vy;
-  const raw = length2 > 0 ? ((vx + dx) * vx + (vy + dy) * vy) / length2 : 1;
-
-  const minFont = ptToFontSize(TEXTBOX_FONT_PTS[0], widthPt);
-  const maxFont = ptToFontSize(TEXTBOX_FONT_PTS[TEXTBOX_FONT_PTS.length - 1]!, widthPt);
-  const roomX = sx > 0 ? 1 - x : right;
-  const roomY = sy > 0 ? 1 - y : y + height;
-  const lower = Math.max(minFont / fontSize, MIN_TEXTBOX_WIDTH / w);
-  const upper = Math.min(maxFont / fontSize, roomX / w, height > 0 ? roomY / height : Infinity);
-  const scale = Math.max(lower, Math.min(raw, upper));
-
-  const font = fontSize * scale;
-  const width = Math.max(w * scale, minTextboxWidth(font));
-  return {
-    x: sx > 0 ? x : Math.max(0, right - width),
-    y: sy > 0 ? y : y + height - height * scale,
-    w: width,
-    fontSize: font,
-  };
+  const bottom = y + shown;
+  const height = Math.max(least, Math.min(shown - dy / page.height, bottom));
+  return { x: left, y: Math.max(0, bottom - height), w: width, h: height };
 };
 
 /** The CSS cursor for a grip. */
 export const handleCursor = (handle: TextboxHandle): string =>
   handle === 'w' || handle === 'e'
     ? 'ew-resize'
-    : handle === 'nw' || handle === 'se'
-      ? 'nwse-resize'
-      : 'nesw-resize';
+    : handle === 'n' || handle === 's'
+      ? 'ns-resize'
+      : handle === 'nw' || handle === 'se'
+        ? 'nwse-resize'
+        : 'nesw-resize';

@@ -11,8 +11,14 @@ export interface TextboxBox {
   /** Top-left corner, 0..1 of the page width and height. */
   x: number;
   y: number;
-  /** Width as a fraction of the page width; the height follows the text. */
+  /** Width as a fraction of the page width. */
   w: number;
+  /**
+   * The least height, as a fraction of the page height, set by dragging a
+   * grip. The box grows past it to fit its text. Absent (the default, and on
+   * every box from before it existed): the height follows the text.
+   */
+  h?: number;
   /** Font size as a fraction of the page width. */
   fontSize: number;
 }
@@ -31,3 +37,5 @@ export const TEXTBOX_SIZES: TextboxSize[] = ['small', 'medium', 'large'];
 export const DEFAULT_TEXTBOX_SIZE: TextboxSize = 'medium';
 export const DEFAULT_TEXTBOX_WIDTH = 0.3;
 export const MIN_TEXTBOX_WIDTH = 0.05;
+/** Line height of a box's text, in ems (TextboxLayer draws it so). */
+export const TEXTBOX_LINE_HEIGHT = 1.3;

@@ -46,6 +46,8 @@ export interface FreeTextAnnot {
   /** Size of the upright appearance (as the page is shown), in points. */
   width: number;
   height: number;
+  /** Height of the text image, which goes at the top of the appearance, in points. */
+  textHeight: number;
   rotate: PageGeometry['rotate'];
   modified: number;
 }
@@ -107,14 +109,19 @@ export const textboxRequest = (note: TextboxNote, geom: PageGeometry): TextboxRe
   };
 };
 
-/** The FreeText annotation for a text box whose appearance is `height` pt tall. */
+/**
+ * The FreeText annotation for a text box whose text is `textHeight` pt tall.
+ * A box with a set height is at least that tall, its text at the top.
+ */
 export const planTextbox = (
   request: TextboxRequest,
   geom: PageGeometry,
-  height: number,
+  textHeight: number,
 ): FreeTextAnnot => {
   const { note } = request;
   const size = displaySize(geom);
+  const height =
+    note.box.h === undefined ? textHeight : Math.max(textHeight, note.box.h * size.height);
   return {
     subtype: 'FreeText',
     nm: NM_PREFIX + note.id,
@@ -125,6 +132,7 @@ export const planTextbox = (
     fontSize: request.fontSize,
     width: request.width,
     height,
+    textHeight,
     rotate: geom.rotate,
     modified: note.updatedAt || note.createdAt || Date.now(),
   };

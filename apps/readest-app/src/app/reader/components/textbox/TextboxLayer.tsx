@@ -3,13 +3,7 @@ import React, { useLayoutEffect, useRef, useState } from 'react';
 import { RiCloseLine } from 'react-icons/ri';
 
 import { useTranslation } from '@/hooks/useTranslation';
-import {
-  frameAt,
-  pageWidthPt,
-  placeTextbox,
-  pointOnPage,
-  type PageFrame,
-} from '@/services/textbox/layout';
+import { frameAt, placeTextbox, pointOnPage, type PageFrame } from '@/services/textbox/layout';
 import type { TextboxNote } from '@/services/textbox/notes';
 import {
   handleCursor,
@@ -32,6 +26,8 @@ const HANDLE_SPOT: Record<TextboxHandle, { left: string; top: string }> = {
   ne: { left: `calc(100% + ${FRAME_PAD}px)`, top: `-${FRAME_PAD}px` },
   sw: { left: `-${FRAME_PAD}px`, top: `calc(100% + ${FRAME_PAD}px)` },
   se: { left: `calc(100% + ${FRAME_PAD}px)`, top: `calc(100% + ${FRAME_PAD}px)` },
+  n: { left: '50%', top: `-${FRAME_PAD}px` },
+  s: { left: '50%', top: `calc(100% + ${FRAME_PAD}px)` },
   w: { left: `-${FRAME_PAD}px`, top: '50%' },
   e: { left: `calc(100% + ${FRAME_PAD}px)`, top: '50%' },
 };
@@ -65,7 +61,7 @@ interface TextboxLayerProps {
    */
   selectable?: boolean;
   onSelect?: (id: string) => void;
-  /** Sets a box's place, width and font size (page fractions) from a grip. */
+  /** Sets a box's place, width and height (page fractions) from a grip. */
   onResize?: (id: string, geometry: TextboxGeometry) => void;
 }
 
@@ -79,6 +75,35 @@ interface Resize {
   id: string;
   geometry: TextboxGeometry;
 }
+
+/**
+ * Measures how tall `text` wraps at a width, set the way `boxEl` sets its
+ * text: an unseen copy inside the box, so it takes the box's font. Heights
+ * and widths are page fractions.
+ */
+const textMeter = (boxEl: Element, text: string, page: { width: number; height: number }) => {
+  const probe = document.createElement('div');
+  probe.className = 'whitespace-pre-wrap break-words';
+  probe.setAttribute('aria-hidden', 'true');
+  Object.assign(probe.style, {
+    position: 'absolute',
+    left: '0',
+    top: '0',
+    visibility: 'hidden',
+    pointerEvents: 'none',
+  });
+  // A field gives a trailing new line a line of its own; a div only does
+  // with something on it.
+  probe.textContent = text.endsWith('\n') ? `${text} ` : text;
+  boxEl.appendChild(probe);
+  return {
+    height: (w: number) => {
+      probe.style.width = `${Math.max(1, w * page.width)}px`;
+      return probe.getBoundingClientRect().height / page.height;
+    },
+    dispose: () => probe.remove(),
+  };
+};
 
 /**
  * Typed text over fixed-layout pages, in HTML so a box can take focus and an
@@ -206,11 +231,13 @@ const TextboxLayer: React.FC<TextboxLayerProps> = ({
     event.preventDefault();
     if (event.button > 0) return;
     const boxEl = event.currentTarget.closest('[data-textbox-id]');
+    const meter = boxEl
+      ? textMeter(boxEl, editingId === box.id ? editText : box.note, frame.rect)
+      : null;
     const start = {
       box: box.box,
-      height: boxEl ? boxEl.getBoundingClientRect().height / frame.rect.height : 0,
       page: frame.rect,
-      widthPt: pageWidthPt(frames, box.box.page),
+      contentHeight: (w: number) => meter?.height(w) ?? 0,
     };
     const x0 = event.clientX;
     const y0 = event.clientY;
@@ -218,9 +245,12 @@ const TextboxLayer: React.FC<TextboxLayerProps> = ({
     followPointerDrag(event, {
       onMove: (e) => setResizing({ id: box.id, geometry: sized(e) }),
       onEnd: (e) => {
+        // Sized while the meter is still in the box: what the drag showed.
+        const moved = e?.type === 'pointerup' && (e.clientX !== x0 || e.clientY !== y0);
+        const geometry = moved ? sized(e) : null;
+        meter?.dispose();
         setResizing(null);
-        if (e?.type !== 'pointerup' || (e.clientX === x0 && e.clientY === y0)) return;
-        onResize?.(box.id, sized(e));
+        if (geometry) onResize?.(box.id, geometry);
       },
     });
   };
@@ -279,6 +309,8 @@ const TextboxLayer: React.FC<TextboxLayerProps> = ({
               left: placed.left + (moving?.dx ?? 0),
               top: placed.top + (moving?.dy ?? 0),
               width: Math.max(1, placed.width),
+              // A set height holds the box open; longer text still grows it.
+              minHeight: placed.minHeight,
               fontSize: `${placed.fontSize}px`,
               color: box.color,
               outlineColor: interactive

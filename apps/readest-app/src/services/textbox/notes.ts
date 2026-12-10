@@ -10,10 +10,14 @@ const clamp01 = (value: number) => Math.min(1, Math.max(0, value));
 const finite = (value: unknown): value is number =>
   typeof value === 'number' && Number.isFinite(value);
 
+// The least height kept: a hair, so rounding never makes it zero.
+const MIN_HEIGHT = 0.0001;
+
 /**
  * The box kept on its page: the corner inside the page, at least a few
  * characters wide, and a box near the right edge moved left to fit rather
- * than narrowed (see fitTextboxSpan).
+ * than narrowed (see fitTextboxSpan). A set height is kept (rounded, at most
+ * the page); a box without one gets none.
  */
 const fitBox = (box: TextboxBox): TextboxBox => {
   const fontSize = round(clamp01(box.fontSize));
@@ -25,6 +29,7 @@ const fitBox = (box: TextboxBox): TextboxBox => {
     x: left,
     y: round(clamp01(box.y)),
     w: Math.min(round(w), round(1 - left)),
+    ...(finite(box.h) && box.h > 0 && { h: Math.max(round(Math.min(box.h, 1)), MIN_HEIGHT) }),
     fontSize,
   };
 };
@@ -40,7 +45,8 @@ export const isTextboxNote = (note: BookNote): note is TextboxNote => {
     finite(box.x) &&
     finite(box.y) &&
     finite(box.w) &&
-    finite(box.fontSize)
+    finite(box.fontSize) &&
+    (box.h === undefined || (finite(box.h) && box.h > 0))
   );
 };
 
@@ -90,6 +96,8 @@ export interface TextboxPatch {
   x?: number;
   y?: number;
   w?: number;
+  /** The least height, a fraction of the page height (see TextboxBox). */
+  h?: number;
   fontSize?: number;
   color?: string;
 }

@@ -51,6 +51,30 @@ describe('planTextbox', () => {
     expect(annot.color[0]).toBeCloseTo(0xe1 / 255, 2);
     expect(annot.contents).toBe(note.note);
   });
+
+  it('keeps the box as tall as its set height, the text from the top', () => {
+    const base = textbox('t') as TextboxNote;
+    const note = { ...base, box: { ...base.box, h: 0.1 } };
+    const annot = planTextbox(textboxRequest(note, a4), a4, 40);
+    expect(annot.height).toBeCloseTo(84.2);
+    expect(annot.textHeight).toBe(40);
+    expect(annot.rect[3]).toBeCloseTo(842 - 0.2 * 842);
+    expect(annot.rect[1]).toBeCloseTo(842 - 0.2 * 842 - 84.2);
+  });
+
+  it('lets the text run past a set height shorter than it', () => {
+    const base = textbox('t') as TextboxNote;
+    const note = { ...base, box: { ...base.box, h: 0.01 } };
+    const annot = planTextbox(textboxRequest(note, a4), a4, 40);
+    expect(annot.height).toBe(40);
+    expect(annot.rect[1]).toBeCloseTo(842 - 0.2 * 842 - 40);
+  });
+
+  it('sizes a box with no set height to its text', () => {
+    const annot = planTextbox(textboxRequest(textbox('t') as TextboxNote, a4), a4, 40);
+    expect(annot.height).toBe(40);
+    expect(annot.textHeight).toBe(40);
+  });
 });
 
 describe('planInk', () => {

@@ -44,11 +44,11 @@ export function useTextboxSelection({
   );
 
   /**
-   * Sets a box's place, width and font size from a grip, as one change (one
+   * Sets a box's place, width and height from a grip, as one change (one
    * save, one undo step); the width is held at its minimum.
    */
   const resize = useCallback(
-    (id: string, geometry: Pick<TextboxPatch, 'x' | 'y' | 'w' | 'fontSize'>) => patch(id, geometry),
+    (id: string, geometry: Pick<TextboxPatch, 'x' | 'y' | 'w' | 'h'>) => patch(id, geometry),
     [patch],
   );
 

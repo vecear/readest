@@ -26,6 +26,12 @@ describe('placeTextbox', () => {
     expect((a.left - rect.left) / rect.width).toBeCloseTo((b.left - zoomed.left) / zoomed.width);
     expect(b.fontSize / a.fontSize).toBeCloseTo(2);
   });
+
+  it('gives a box with a set height that height (of the page height) at the least', () => {
+    const box = { page: 0, x: 0.4, y: 0.2, w: 0.3, fontSize: 0.02 };
+    expect(placeTextbox(box, rect, { left: 0, top: 0 }).minHeight).toBeUndefined();
+    expect(placeTextbox({ ...box, h: 0.1 }, rect, { left: 0, top: 0 }).minHeight).toBeCloseTo(80);
+  });
 });
 
 describe('pointOnPage', () => {

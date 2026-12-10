@@ -103,6 +103,22 @@ describe('updateTextboxNote', () => {
     expect(moved.cfi).toBe('epubcfi(/6/10!)');
     expect(moved.box!.x).toBe(0.1);
   });
+
+  it('stores no height on a box that was never given one', () => {
+    const note = make();
+    expect('h' in note.box!).toBe(false);
+    const moved = updateTextboxNote(note, { x: 0.3, w: 0.4, fontSize: 0.03 }, 2000);
+    expect('h' in moved.box!).toBe(false);
+  });
+
+  it('keeps a set height, rounded, through later edits', () => {
+    const tall = updateTextboxNote(make(), { y: 0.4, h: 0.123456789 }, 2000);
+    expect(tall.box!.h).toBe(0.1235);
+    expect(tall.box!.y).toBe(0.4);
+    const restyled = updateTextboxNote(tall, { fontSize: TEXTBOX_FONT_SIZES.large }, 3000);
+    expect(restyled.box!.h).toBe(0.1235);
+    expect(restyled.box!.w).toBe(tall.box!.w);
+  });
 });
 
 describe('deleteTextboxNote', () => {
@@ -131,6 +147,14 @@ describe('isTextboxNote and textboxesOnPage', () => {
     expect(
       isTextboxNote({ ...make(), box: { page: 1, x: 'a', y: 0, w: 0.2, fontSize: 0.02 } as never }),
     ).toBe(false);
+  });
+
+  it('takes a box with or without a height, but not a broken one', () => {
+    const box = make().box!;
+    expect(isTextboxNote({ ...make(), box: { ...box, h: 0.2 } })).toBe(true);
+    for (const h of [0, -0.1, Number.NaN, Number.POSITIVE_INFINITY, '0.2', null]) {
+      expect(isTextboxNote({ ...make(), box: { ...box, h } as never })).toBe(false);
+    }
   });
 
   it('lists the live, non-blank textboxes of one page', () => {

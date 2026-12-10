@@ -143,7 +143,9 @@ const addFreeText = async (
   const ctx = doc.context;
   const png = await doc.embedPng(image.png);
   const [r, g, b] = annot.color;
-  const form = ctx.flateStream(`q ${fmt(annot.width)} 0 0 ${fmt(annot.height)} 0 0 cm /Im0 Do Q`, {
+  // The text sits at the top of a box taller than it (y runs up in the form).
+  const textTop = `${fmt(annot.textHeight)} 0 ${fmt(annot.height - annot.textHeight)}`;
+  const form = ctx.flateStream(`q ${fmt(annot.width)} 0 0 ${textTop} cm /Im0 Do Q`, {
     Type: 'XObject',
     Subtype: 'Form',
     BBox: [0, 0, annot.width, annot.height].map((n) => Math.round(n * 1000) / 1000),

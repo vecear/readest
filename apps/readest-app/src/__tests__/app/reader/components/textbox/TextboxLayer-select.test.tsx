@@ -170,7 +170,7 @@ describe('TextboxLayer desktop selection (no tool on)', () => {
 });
 
 describe('TextboxLayer resize handles', () => {
-  const KINDS = ['nw', 'ne', 'sw', 'se', 'w', 'e'] as const;
+  const KINDS = ['nw', 'ne', 'sw', 'se', 'n', 's', 'w', 'e'] as const;
   const handle = (kind: string, id = 'a') => screen.getByTestId(`textbox-handle-${kind}-${id}`);
   // Box 'a' sits at 0.25 of a 600 px page, 180 px wide (0.3), font 0.02.
   const drag = (el: HTMLElement, dx: number, dy: number, steps = 1) => {
@@ -188,7 +188,7 @@ describe('TextboxLayer resize handles', () => {
     ['the text tool selects it', { active: true, selectedId: 'a' }],
     ['it is being typed in', { active: true, editingId: 'a', selectedId: 'a', editText: 'x' }],
     ['a desktop click selects it', { selectable: true, selectedId: 'a' }],
-  ])('offers six grips with resize cursors when %s', (_label, state) => {
+  ])('offers eight grips with resize cursors when %s', (_label, state) => {
     render(<TextboxLayer {...props(state)} />);
     const cursors = Object.fromEntries(KINDS.map((k) => [k, handle(k).style.cursor]));
     expect(cursors).toEqual({
@@ -196,6 +196,8 @@ describe('TextboxLayer resize handles', () => {
       se: 'nwse-resize',
       ne: 'nesw-resize',
       sw: 'nesw-resize',
+      n: 'ns-resize',
+      s: 'ns-resize',
       w: 'ew-resize',
       e: 'ew-resize',
     });
@@ -236,7 +238,7 @@ describe('TextboxLayer resize handles', () => {
     expect(id).toBe('a');
     expect(g.x).toBeCloseTo(0.25);
     expect(g.w).toBeCloseTo(0.3 + 60 / 600);
-    expect(g.fontSize).toBeCloseTo(0.02);
+    expect(g).not.toHaveProperty('fontSize');
     expect(p.onMove).not.toHaveBeenCalled();
   });
 
@@ -249,28 +251,64 @@ describe('TextboxLayer resize handles', () => {
     expect(g.w).toBeCloseTo(0.4);
   });
 
-  it('scales the font and width together from a corner', () => {
+  it('changes the width and height from a corner, never the font', () => {
     const p = props({ active: true, selectedId: 'a' });
     render(<TextboxLayer {...p} />);
-    // Half the box's width again along its diagonal: 1.5 times the size.
-    drag(handle('se'), 90, 0);
+    drag(handle('se'), 90, 120);
     const [, g] = vi.mocked(p.onResize).mock.calls[0]!;
     expect(g.x).toBeCloseTo(0.25);
+    expect(g.y).toBeCloseTo(0.5);
     expect(g.w).toBeCloseTo(0.45);
-    expect(g.fontSize).toBeCloseTo(0.03);
+    expect(g.h).toBeCloseTo(120 / 800);
+    expect(g).not.toHaveProperty('fontSize');
+  });
+
+  it('pulls the bottom edge down, the top held', () => {
+    const p = props({ active: true, selectedId: 'a' });
+    render(<TextboxLayer {...p} />);
+    drag(handle('s'), 30, 160, 3);
+    const [, g] = vi.mocked(p.onResize).mock.calls[0]!;
+    expect(g.y).toBeCloseTo(0.5);
+    expect(g.w).toBeCloseTo(0.3);
+    expect(g.h).toBeCloseTo(160 / 800);
+  });
+
+  it('pulls the top edge up, the bottom held', () => {
+    const p = props({
+      active: true,
+      selectedId: 'a',
+      boxes: [{ ...box('a'), box: { ...box('a').box, h: 0.1 } }],
+    });
+    render(<TextboxLayer {...p} />);
+    drag(handle('n'), 0, -40);
+    const [, g] = vi.mocked(p.onResize).mock.calls[0]!;
+    expect(g.y).toBeCloseTo(0.45);
+    expect(g.h).toBeCloseTo(0.15);
+    expect(g.y + g.h!).toBeCloseTo(0.6);
+  });
+
+  it('draws a box with a set height at least that tall', () => {
+    const tall = { ...box('a'), box: { ...box('a').box, h: 0.1 } };
+    render(<TextboxLayer {...props({ boxes: [tall, { ...box('b'), id: 'b' }] })} />);
+    expect(boxEl('a').style.minHeight).toBe('80px');
+    expect(boxEl('b').style.minHeight).toBe('');
   });
 
   it('shows the new size while dragging and saves once, on release', () => {
     const p = props({ active: true, selectedId: 'a' });
     render(<TextboxLayer {...p} />);
     fireEvent.pointerDown(handle('se'), { clientX: 430, clientY: 460, pointerId: 1 });
-    fireEvent.pointerMove(window, { clientX: 460, clientY: 460 });
-    fireEvent.pointerMove(window, { clientX: 520, clientY: 460 });
+    fireEvent.pointerMove(window, { clientX: 460, clientY: 470 });
+    fireEvent.pointerMove(window, { clientX: 520, clientY: 540 });
     expect(boxEl('a').style.width).toBe('270px');
-    expect(boxEl('a').style.fontSize).toBe('18px');
+    expect(boxEl('a').style.minHeight).toBe('80px');
+    expect(boxEl('a').style.fontSize).toBe('12px');
     expect(p.onResize).not.toHaveBeenCalled();
-    fireEvent.pointerUp(window, { clientX: 520, clientY: 460 });
+    fireEvent.pointerUp(window, { clientX: 520, clientY: 540 });
     expect(p.onResize).toHaveBeenCalledTimes(1);
+    const [, g] = vi.mocked(p.onResize).mock.calls[0]!;
+    expect(g.w * 600).toBeCloseTo(270);
+    expect(g.h! * 800).toBeCloseTo(80);
   });
 
   it('stops at the minimum width while dragging, as it will be saved', () => {

@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { describe, it, expect } from 'vitest';
 import {
+  decodePDFRawStream,
   degrees,
   PDFArray,
   PDFDict,
@@ -8,6 +9,7 @@ import {
   PDFHexString,
   PDFName,
   PDFNumber,
+  PDFRawStream,
   PDFStream,
   PDFString,
 } from 'pdf-lib';
@@ -105,6 +107,29 @@ describe('writeAnnotatedPdf', () => {
     expect(free.rect[2]).toBeCloseTo(59.5 + 178.5, 2);
     expect(free.rect[3]).toBeCloseTo(842 * 0.8, 2);
     expect(free.rect[1]).toBeCloseTo(842 * 0.8 - height, 2);
+  });
+
+  it('draws the text at the top of a box taller than it', async () => {
+    const tall = textbox('tall', {
+      box: { page: 0, x: 0.1, y: 0.2, w: 0.3, fontSize: 0.02, h: 0.2 },
+    });
+    const { bytes } = await writeAnnotatedPdf(await samplePdf(), [tall], {
+      rasterize: fakeRasterize,
+    });
+    const free = (await annotsOf(bytes))[0]!.find((a) => a.subtype === 'FreeText')!;
+    const textHeight = 2 * 0.02 * 595 * 1.3;
+    expect(free.rect[3]! - free.rect[1]!).toBeCloseTo(0.2 * 842, 2);
+    const form = free.dict.lookup(PDFName.of('AP'), PDFDict).lookup(PDFName.of('N'), PDFStream);
+    const bbox = form.dict
+      .lookup(PDFName.of('BBox'), PDFArray)
+      .asArray()
+      .map((n) => (n as PDFNumber).asNumber());
+    expect(bbox[3]).toBeCloseTo(0.2 * 842, 2);
+    const content = new TextDecoder().decode(decodePDFRawStream(form as PDFRawStream).decode());
+    const r = (n: number) => String(Math.round(n * 1000) / 1000);
+    expect(content).toBe(
+      `q ${r(0.3 * 595)} 0 0 ${r(textHeight)} 0 ${r(0.2 * 842 - textHeight)} cm /Im0 Do Q`,
+    );
   });
 
   it('turns the text box on a rotated, cropped page', async () => {

@@ -23,6 +23,8 @@ export interface PlacedTextbox {
   left: number;
   top: number;
   width: number;
+  /** The box's set height, if it has one; the text may make it taller. */
+  minHeight?: number;
   fontSize: number;
 }
 
@@ -39,6 +41,7 @@ export const placeTextbox = (
   left: rect.left + box.x * rect.width - origin.left,
   top: rect.top + box.y * rect.height - origin.top,
   width: box.w * rect.width,
+  ...(box.h !== undefined && { minHeight: box.h * rect.height }),
   fontSize: box.fontSize * rect.width,
 });
 
