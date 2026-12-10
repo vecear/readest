@@ -72,7 +72,7 @@ describe('useTextboxes selection and keyboard edits', () => {
     const { result } = setup();
     act(() => result.current.startEdit('narrow'));
     const box = notes()[0]!.box!;
-    expect(box.w).toBeGreaterThanOrEqual((8 * 10) / 612 - 1e-3);
+    expect(box.w).toBeGreaterThanOrEqual((2 * 10) / 612 - 1e-3);
     expect(box.x + box.w).toBeLessThanOrEqual(1);
     expect(result.current.editingId).toBe('narrow');
   });
@@ -101,10 +101,22 @@ describe('useTextboxes selection and keyboard edits', () => {
 
   it('resizes a box width, held at its minimum', () => {
     const { result, id } = saved();
-    act(() => result.current.resize(id, 0.5));
+    act(() => result.current.resize(id, { w: 0.5 }));
     expect(notes()[0]!.box!.w).toBe(0.5);
-    act(() => result.current.resize(id, 0.001));
-    expect(notes()[0]!.box!.w).toBeGreaterThanOrEqual((8 * 11) / 612 - 1e-3);
+    act(() => result.current.resize(id, { w: 0.001 }));
+    expect(notes()[0]!.box!.w).toBeGreaterThanOrEqual((2 * 11) / 612 - 1e-3);
+  });
+
+  it('saves a corner resize (place, width and font) once, as one undo step', () => {
+    const { result, id } = saved();
+    const before = notes()[0]!.box!;
+    m.saveConfig.mockClear();
+    act(() => result.current.resize(id, { x: 0.1, y: 0.15, w: 0.45, fontSize: 18 / 612 }));
+    expect(m.saveConfig).toHaveBeenCalledTimes(1);
+    expect(notes()[0]!.box).toMatchObject({ x: 0.1, y: 0.15, w: 0.45 });
+    expect(notes()[0]!.box!.fontSize).toBeCloseTo(18 / 612, 4);
+    act(() => result.current.undo());
+    expect(notes()[0]!.box).toEqual(before);
   });
 
   it('steps the selected box font size up and down the offered sizes', () => {

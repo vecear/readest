@@ -169,27 +169,143 @@ describe('TextboxLayer desktop selection (no tool on)', () => {
   });
 });
 
-describe('TextboxLayer width handle', () => {
-  it('resizes the selected box by dragging its right edge', () => {
+describe('TextboxLayer resize handles', () => {
+  const KINDS = ['nw', 'ne', 'sw', 'se', 'w', 'e'] as const;
+  const handle = (kind: string, id = 'a') => screen.getByTestId(`textbox-handle-${kind}-${id}`);
+  // Box 'a' sits at 0.25 of a 600 px page, 180 px wide (0.3), font 0.02.
+  const drag = (el: HTMLElement, dx: number, dy: number, steps = 1) => {
+    fireEvent.pointerDown(el, { clientX: 430, clientY: 460, pointerId: 1 });
+    for (let i = 1; i <= steps; i++) {
+      fireEvent.pointerMove(window, {
+        clientX: 430 + (dx * i) / steps,
+        clientY: 460 + (dy * i) / steps,
+      });
+    }
+    fireEvent.pointerUp(window, { clientX: 430 + dx, clientY: 460 + dy });
+  };
+
+  it.each([
+    ['the text tool selects it', { active: true, selectedId: 'a' }],
+    ['it is being typed in', { active: true, editingId: 'a', selectedId: 'a', editText: 'x' }],
+    ['a desktop click selects it', { selectable: true, selectedId: 'a' }],
+  ])('offers six grips with resize cursors when %s', (_label, state) => {
+    render(<TextboxLayer {...props(state)} />);
+    const cursors = Object.fromEntries(KINDS.map((k) => [k, handle(k).style.cursor]));
+    expect(cursors).toEqual({
+      nw: 'nwse-resize',
+      se: 'nwse-resize',
+      ne: 'nesw-resize',
+      sw: 'nesw-resize',
+      w: 'ew-resize',
+      e: 'ew-resize',
+    });
+  });
+
+  it('offers no grips on a box that is not selected', () => {
+    render(<TextboxLayer {...props({ active: true })} />);
+    expect(screen.queryByTestId('textbox-handle-e-a')).toBeNull();
+  });
+
+  it('paints the grips over the text field and the delete button', () => {
+    render(<TextboxLayer {...props({ active: true, editingId: 'a', selectedId: 'a' })} />);
+    const children = [...boxEl('a').children];
+    const field = children.indexOf(screen.getByRole('textbox'));
+    const del = children.indexOf(screen.getByRole('button', { name: 'Delete' }));
+    for (const kind of KINDS) {
+      const at = children.indexOf(handle(kind));
+      expect(at).toBeGreaterThan(field);
+      expect(at).toBeGreaterThan(del);
+      expect(handle(kind).className).toContain('z-10');
+    }
+  });
+
+  it('gives each grip a hit area of at least 16 px, 24 px for touch', () => {
+    render(<TextboxLayer {...props({ active: true, selectedId: 'a' })} />);
+    for (const kind of KINDS) {
+      expect(handle(kind).className).toMatch(/\bh-4 w-4\b/);
+      expect(handle(kind).className).toContain('pointer-coarse:h-6');
+      expect(handle(kind).className).toContain('pointer-coarse:w-6');
+    }
+  });
+
+  it('widens the box from its right edge', () => {
     const p = props({ active: true, selectedId: 'a' });
     render(<TextboxLayer {...p} />);
-    const handle = screen.getByTestId('textbox-resize-a');
-    fireEvent.pointerDown(handle, { clientX: 430, clientY: 460 });
-    fireEvent.pointerMove(window, { clientX: 490, clientY: 460 });
-    fireEvent.pointerUp(window, { clientX: 490, clientY: 460 });
-    const [id, w] = vi.mocked(p.onResize).mock.calls[0]!;
+    drag(handle('e'), 60, 15);
+    const [id, g] = vi.mocked(p.onResize).mock.calls[0]!;
     expect(id).toBe('a');
-    expect(w).toBeCloseTo(0.3 + 60 / 600);
+    expect(g.x).toBeCloseTo(0.25);
+    expect(g.w).toBeCloseTo(0.3 + 60 / 600);
+    expect(g.fontSize).toBeCloseTo(0.02);
     expect(p.onMove).not.toHaveBeenCalled();
   });
 
-  it('holds the pointer while the edge is dragged', () => {
+  it('moves the left edge with the right edge held', () => {
     const p = props({ selectable: true, selectedId: 'a' });
     render(<TextboxLayer {...p} />);
-    const handle = screen.getByTestId('textbox-resize-a');
+    drag(handle('w'), -60, 0);
+    const [, g] = vi.mocked(p.onResize).mock.calls[0]!;
+    expect(g.x).toBeCloseTo(0.15);
+    expect(g.w).toBeCloseTo(0.4);
+  });
+
+  it('scales the font and width together from a corner', () => {
+    const p = props({ active: true, selectedId: 'a' });
+    render(<TextboxLayer {...p} />);
+    // Half the box's width again along its diagonal: 1.5 times the size.
+    drag(handle('se'), 90, 0);
+    const [, g] = vi.mocked(p.onResize).mock.calls[0]!;
+    expect(g.x).toBeCloseTo(0.25);
+    expect(g.w).toBeCloseTo(0.45);
+    expect(g.fontSize).toBeCloseTo(0.03);
+  });
+
+  it('shows the new size while dragging and saves once, on release', () => {
+    const p = props({ active: true, selectedId: 'a' });
+    render(<TextboxLayer {...p} />);
+    fireEvent.pointerDown(handle('se'), { clientX: 430, clientY: 460, pointerId: 1 });
+    fireEvent.pointerMove(window, { clientX: 460, clientY: 460 });
+    fireEvent.pointerMove(window, { clientX: 520, clientY: 460 });
+    expect(boxEl('a').style.width).toBe('270px');
+    expect(boxEl('a').style.fontSize).toBe('18px');
+    expect(p.onResize).not.toHaveBeenCalled();
+    fireEvent.pointerUp(window, { clientX: 520, clientY: 460 });
+    expect(p.onResize).toHaveBeenCalledTimes(1);
+  });
+
+  it('stops at the minimum width while dragging, as it will be saved', () => {
+    const p = props({ active: true, selectedId: 'a' });
+    render(<TextboxLayer {...p} />);
+    fireEvent.pointerDown(handle('e'), { clientX: 430, clientY: 460, pointerId: 1 });
+    fireEvent.pointerMove(window, { clientX: 130, clientY: 460 });
+    // 2 characters of a 0.02 font is 0.04, under the 0.05 page-width floor.
+    expect(parseFloat(boxEl('a').style.width)).toBeCloseTo(0.05 * 600);
+    fireEvent.pointerUp(window, { clientX: 130, clientY: 460 });
+    expect(vi.mocked(p.onResize).mock.calls[0]![1].w).toBeCloseTo(0.05);
+  });
+
+  it('resizes a box being typed in without ending the edit', () => {
+    const p = props({ active: true, editingId: 'a', selectedId: 'a', editText: 'x' });
+    render(<TextboxLayer {...p} />);
+    drag(handle('e'), 30, 0, 4);
+    expect(p.onResize).toHaveBeenCalledTimes(1);
+    expect(p.onCommit).not.toHaveBeenCalled();
+    expect(p.onEdit).not.toHaveBeenCalled();
+  });
+
+  it('saves nothing for a press that does not move', () => {
+    const p = props({ active: true, selectedId: 'a' });
+    render(<TextboxLayer {...p} />);
+    drag(handle('ne'), 0, 0);
+    expect(p.onResize).not.toHaveBeenCalled();
+  });
+
+  it('holds the pointer while a grip is dragged', () => {
+    const p = props({ selectable: true, selectedId: 'a' });
+    render(<TextboxLayer {...p} />);
     const capture = vi.fn();
-    handle.setPointerCapture = capture;
-    fireEvent.pointerDown(handle, { clientX: 430, clientY: 460, pointerId: 3 });
+    handle('sw').setPointerCapture = capture;
+    fireEvent.pointerDown(handle('sw'), { clientX: 430, clientY: 460, pointerId: 3 });
     expect(capture).toHaveBeenCalledWith(3);
   });
 });

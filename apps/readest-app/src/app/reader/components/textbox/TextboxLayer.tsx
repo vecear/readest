@@ -3,14 +3,38 @@ import React, { useLayoutEffect, useRef, useState } from 'react';
 import { RiCloseLine } from 'react-icons/ri';
 
 import { useTranslation } from '@/hooks/useTranslation';
-import { frameAt, placeTextbox, pointOnPage, type PageFrame } from '@/services/textbox/layout';
+import {
+  frameAt,
+  pageWidthPt,
+  placeTextbox,
+  pointOnPage,
+  type PageFrame,
+} from '@/services/textbox/layout';
 import type { TextboxNote } from '@/services/textbox/notes';
+import {
+  handleCursor,
+  resizeTextbox,
+  TEXTBOX_HANDLES,
+  type TextboxGeometry,
+  type TextboxHandle,
+} from '@/services/textbox/resize';
 import { followPointerDrag } from '../annotationSelect/pointerDrag';
 
 // A press that moves less than this (CSS px) is a tap, not a drag.
 const DRAG_THRESHOLD = 4;
 // CSS px per wheel delta unit, by WheelEvent.deltaMode (pixel, line, page).
 const WHEEL_LINE_PX = 16;
+// The selection frame and its grips sit this far (CSS px) outside the text.
+const FRAME_PAD = 6;
+// Where each grip's center sits on the frame.
+const HANDLE_SPOT: Record<TextboxHandle, { left: string; top: string }> = {
+  nw: { left: `-${FRAME_PAD}px`, top: `-${FRAME_PAD}px` },
+  ne: { left: `calc(100% + ${FRAME_PAD}px)`, top: `-${FRAME_PAD}px` },
+  sw: { left: `-${FRAME_PAD}px`, top: `calc(100% + ${FRAME_PAD}px)` },
+  se: { left: `calc(100% + ${FRAME_PAD}px)`, top: `calc(100% + ${FRAME_PAD}px)` },
+  w: { left: `-${FRAME_PAD}px`, top: '50%' },
+  e: { left: `calc(100% + ${FRAME_PAD}px)`, top: '50%' },
+};
 
 interface TextboxLayerProps {
   layerRef: (el: HTMLDivElement | null) => void;
@@ -41,8 +65,8 @@ interface TextboxLayerProps {
    */
   selectable?: boolean;
   onSelect?: (id: string) => void;
-  /** Sets a box's width (fraction of its page) from its edge handle. */
-  onResize?: (id: string, w: number) => void;
+  /** Sets a box's place, width and font size (page fractions) from a grip. */
+  onResize?: (id: string, geometry: TextboxGeometry) => void;
 }
 
 interface Drag {
@@ -53,7 +77,7 @@ interface Drag {
 
 interface Resize {
   id: string;
-  dw: number;
+  geometry: TextboxGeometry;
 }
 
 /**
@@ -172,19 +196,31 @@ const TextboxLayer: React.FC<TextboxLayerProps> = ({
     });
   };
 
-  const startResize = (event: React.PointerEvent, box: TextboxNote, frame: PageFrame) => {
+  const startResize = (
+    event: React.PointerEvent<HTMLElement>,
+    box: TextboxNote,
+    frame: PageFrame,
+    handle: TextboxHandle,
+  ) => {
     event.stopPropagation();
     event.preventDefault();
     if (event.button > 0) return;
-    const startX = event.clientX;
+    const boxEl = event.currentTarget.closest('[data-textbox-id]');
+    const start = {
+      box: box.box,
+      height: boxEl ? boxEl.getBoundingClientRect().height / frame.rect.height : 0,
+      page: frame.rect,
+      widthPt: pageWidthPt(frames, box.box.page),
+    };
+    const x0 = event.clientX;
+    const y0 = event.clientY;
+    const sized = (e: PointerEvent) => resizeTextbox(start, handle, e.clientX - x0, e.clientY - y0);
     followPointerDrag(event, {
-      onMove: (e) => setResizing({ id: box.id, dw: e.clientX - startX }),
+      onMove: (e) => setResizing({ id: box.id, geometry: sized(e) }),
       onEnd: (e) => {
         setResizing(null);
-        const dw = e ? e.clientX - startX : 0;
-        if (e?.type === 'pointerup' && dw !== 0) {
-          onResize?.(box.id, box.box.w + dw / frame.rect.width);
-        }
+        if (e?.type !== 'pointerup' || (e.clientX === x0 && e.clientY === y0)) return;
+        onResize?.(box.id, sized(e));
       },
     });
   };
@@ -205,10 +241,12 @@ const TextboxLayer: React.FC<TextboxLayerProps> = ({
         if (!frame) return null;
         const editing = editingId === box.id;
         if (!editing && !box.note.trim()) return null;
-        const placed = placeTextbox(box.box, frame.rect, origin);
+        // While a grip is dragged, the box is drawn at the size it will be saved at.
+        const sized = resizing?.id === box.id ? { ...box.box, ...resizing.geometry } : box.box;
+        const placed = placeTextbox(sized, frame.rect, origin);
         const moving = drag?.id === box.id ? drag : null;
         const marked = interactive && (editing || selectedId === box.id);
-        const widened = resizing?.id === box.id ? resizing.dw : 0;
+        const grips = marked && !!onResize;
         // Only a box the tool or a desktop click owns shows its outline; a
         // selectable one hints at itself under the pointer.
         const outline = active
@@ -240,12 +278,14 @@ const TextboxLayer: React.FC<TextboxLayerProps> = ({
             style={{
               left: placed.left + (moving?.dx ?? 0),
               top: placed.top + (moving?.dy ?? 0),
-              width: Math.max(1, placed.width + widened),
+              width: Math.max(1, placed.width),
               fontSize: `${placed.fontSize}px`,
               color: box.color,
               outlineColor: interactive
                 ? 'color-mix(in srgb, currentColor 60%, transparent)'
                 : undefined,
+              // The frame runs through the grips, clear of the text.
+              outlineOffset: grips ? FRAME_PAD : undefined,
               lineHeight: 1.3,
               pointerEvents: interactive ? 'auto' : 'none',
               touchAction: interactive ? 'none' : undefined,
@@ -291,27 +331,21 @@ const TextboxLayer: React.FC<TextboxLayerProps> = ({
             ) : (
               <div className='whitespace-pre-wrap break-words select-none'>{box.note}</div>
             )}
-            {marked && onResize && (
-              <div
-                data-testid={`textbox-resize-${box.id}`}
-                aria-hidden='true'
-                className='absolute top-1/2 h-4 w-2 -translate-y-1/2 cursor-ew-resize rounded-sm'
-                style={{
-                  // Below the delete button, which covers it on a one-line box.
-                  top: 'max(50%, 20px)',
-                  right: -5,
-                  backgroundColor: 'color-mix(in srgb, currentColor 60%, transparent)',
-                  touchAction: 'none',
-                }}
-                onPointerDown={(event) => startResize(event, box, frame)}
-              />
-            )}
             {(active || marked) && (
               <button
                 type='button'
                 aria-label={_('Delete')}
-                className='bg-base-100 border-base-300 text-base-content absolute -end-2.5 -top-2.5 flex h-5 w-5 items-center justify-center rounded-full border p-0 text-xs'
-                style={{ fontSize: 12 }}
+                className={clsx(
+                  'bg-base-100 border-base-300 text-base-content absolute flex h-5 w-5 items-center justify-center rounded-full border p-0 text-xs',
+                  !grips && '-end-2.5 -top-2.5',
+                )}
+                // With grips shown it sits above the top right one, clear of
+                // its (touch-sized) hit area.
+                style={
+                  grips
+                    ? { fontSize: 12, top: -FRAME_PAD - 34, right: -FRAME_PAD - 10 }
+                    : { fontSize: 12 }
+                }
                 onPointerDown={(event) => event.stopPropagation()}
                 onClick={(event) => {
                   event.stopPropagation();
@@ -321,6 +355,30 @@ const TextboxLayer: React.FC<TextboxLayerProps> = ({
                 <RiCloseLine />
               </button>
             )}
+            {grips &&
+              TEXTBOX_HANDLES.map((handle) => (
+                <div
+                  key={handle}
+                  data-testid={`textbox-handle-${handle}-${box.id}`}
+                  aria-hidden='true'
+                  // A transparent hit area around a small square in the text color.
+                  className='absolute z-10 flex h-4 w-4 -translate-x-1/2 -translate-y-1/2 items-center justify-center pointer-coarse:h-6 pointer-coarse:w-6'
+                  style={{
+                    ...HANDLE_SPOT[handle],
+                    cursor: handleCursor(handle),
+                    touchAction: 'none',
+                  }}
+                  onPointerDown={(event) => startResize(event, box, frame, handle)}
+                >
+                  <span
+                    className='block h-2.5 w-2.5 rounded-[2px] border border-white'
+                    style={{
+                      backgroundColor: 'currentColor',
+                      boxShadow: '0 0 0 1px rgb(0 0 0 / 0.35)',
+                    }}
+                  />
+                </div>
+              ))}
           </div>
         );
       })}

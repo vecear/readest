@@ -23,9 +23,9 @@ const make = (x: number, w?: number) =>
   });
 
 describe('minTextboxWidth', () => {
-  it('is about eight characters of the box font', () => {
-    expect(MIN_TEXTBOX_CHARS).toBe(8);
-    expect(minTextboxWidth(FONT)).toBeCloseTo(8 * FONT, 4);
+  it('is about two characters of the box font', () => {
+    expect(MIN_TEXTBOX_CHARS).toBe(2);
+    expect(minTextboxWidth(FONT)).toBeCloseTo(Math.max(0.05, 2 * FONT), 4);
   });
 
   it('never exceeds the page', () => {
@@ -41,7 +41,7 @@ describe('textbox width near the page edge (spread gutter bug)', () => {
     expect(note.box!.x).toBeCloseTo(1 - DEFAULT_TEXTBOX_WIDTH, 4);
   });
 
-  it('never narrows a box below eight characters', () => {
+  it('never narrows a box below two characters', () => {
     const note = make(0.5, 0.01);
     expect(note.box!.w).toBeGreaterThanOrEqual(minTextboxWidth(FONT) - 1e-4);
   });

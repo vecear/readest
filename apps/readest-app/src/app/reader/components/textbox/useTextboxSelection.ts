@@ -43,8 +43,14 @@ export function useTextboxSelection({
     [selectedBox, patch],
   );
 
-  /** Sets a box's width (fraction of the page); held at its minimum. */
-  const resize = useCallback((id: string, w: number) => patch(id, { w }), [patch]);
+  /**
+   * Sets a box's place, width and font size from a grip, as one change (one
+   * save, one undo step); the width is held at its minimum.
+   */
+  const resize = useCallback(
+    (id: string, geometry: Pick<TextboxPatch, 'x' | 'y' | 'w' | 'fontSize'>) => patch(id, geometry),
+    [patch],
+  );
 
   /** Steps the selected box's font size to the next offered size. */
   const stepSize = useCallback(

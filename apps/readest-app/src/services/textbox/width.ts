@@ -1,7 +1,11 @@
 import { MIN_TEXTBOX_WIDTH } from './model';
 
-/** A box is never narrower than this many characters of its own font. */
-export const MIN_TEXTBOX_CHARS = 8;
+/**
+ * A box is never narrower than this many characters of its own font. Two is
+ * enough to stop the one-character column, and still lets a large-font box be
+ * pulled narrow (at eight, a 36pt box could not go below half the page).
+ */
+export const MIN_TEXTBOX_CHARS = 2;
 
 /**
  * The narrowest a box may be, as a fraction of the page width: a few
