@@ -1,5 +1,5 @@
 import clsx from 'clsx';
-import React, { useLayoutEffect, useRef, useState } from 'react';
+import React, { useCallback, useLayoutEffect, useRef, useState } from 'react';
 
 import { useTranslation } from '@/hooks/useTranslation';
 import {
@@ -20,11 +20,18 @@ import {
 import { followPointerDrag } from '../annotationSelect/pointerDrag';
 import AnnotationDeleteButton from './AnnotationDeleteButton';
 import { inTextboxPanel } from './panelTarget';
+import { touchDeleteSpot, touchGripSpot, type LayerSize } from './touchControls';
 import TextboxInputBar from './TextboxInputBar';
 import { useCoarsePointer } from './useCoarsePointer';
 
 // A press that moves less than this (CSS px) is a tap, not a drag.
 const DRAG_THRESHOLD = 4;
+// A finger wobbles further on a tap (Android's touch slop is 8 dp).
+const TOUCH_DRAG_THRESHOLD = 10;
+// On a touch screen a selected box has two grips, its right side (width)
+// and its bottom right corner (both): eight 40 px targets would cover a short
+// box and leave nothing to drag. The corner comes last, on top where they meet.
+const TOUCH_HANDLES: readonly TextboxHandle[] = ['e', 'se'];
 // CSS px per wheel delta unit, by WheelEvent.deltaMode (pixel, line, page).
 const WHEEL_LINE_PX = 16;
 // The selection frame and its grips sit this far (CSS px) outside the text.
@@ -77,6 +84,7 @@ interface TextboxLayerProps {
    * double click (edit); the rest of the page stays the reader's.
    */
   selectable?: boolean;
+  /** Selects a box: a desktop click, or a finger's tap or drag with the tool on. */
   onSelect?: (id: string) => void;
   /** Sets a box's place, width and height (page fractions) from a grip. */
   onResize?: (id: string, geometry: TextboxGeometry) => void;
@@ -167,6 +175,36 @@ const TextboxLayer: React.FC<TextboxLayerProps> = ({
   // that can be read; the box shows it, set as it will be saved.
   const coarse = useCoarsePointer();
   const editingShown = !!editingId && boxes.some((b) => b.id === editingId);
+  // The layer clips; a finger's grip and delete button are kept inside it.
+  const layerElRef = useRef<HTMLDivElement | null>(null);
+  const [layerSize, setLayerSize] = useState<LayerSize | null>(null);
+  const setLayer = useCallback(
+    (el: HTMLDivElement | null) => {
+      layerElRef.current = el;
+      layerRef(el);
+    },
+    [layerRef],
+  );
+  useLayoutEffect(() => {
+    const el = layerElRef.current;
+    if (!el) return;
+    const measure = () => {
+      const width = el.clientWidth;
+      const height = el.clientHeight;
+      setLayerSize((prev) =>
+        !width || !height
+          ? null
+          : prev?.width === width && prev.height === height
+            ? prev
+            : { width, height },
+      );
+    };
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
 
   // The field grows with its text.
   useLayoutEffect(() => {
@@ -211,12 +249,20 @@ const TextboxLayer: React.FC<TextboxLayerProps> = ({
     event.stopPropagation();
     if (!interactive || editingId === box.id || event.button > 0) return;
     const start = { x: event.clientX, y: event.clientY };
+    // A finger's tap first selects the box, showing its grip and delete
+    // button; a tap on the selected box opens it. A mouse opens it at once.
+    const finger = event.pointerType === 'touch';
+    const threshold = finger ? TOUCH_DRAG_THRESHOLD : DRAG_THRESHOLD;
+    const selectByFinger = () => {
+      if (coarse && editingId) onCommit();
+      onSelect?.(box.id);
+    };
     let dragging = false;
     const offset = (e: PointerEvent) => ({ dx: e.clientX - start.x, dy: e.clientY - start.y });
     followPointerDrag(event, {
       onMove: (e) => {
         const { dx, dy } = offset(e);
-        if (!dragging && Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
+        if (!dragging && Math.hypot(dx, dy) < threshold) return;
         dragging = true;
         setDrag({ id: box.id, dx, dy });
       },
@@ -224,7 +270,8 @@ const TextboxLayer: React.FC<TextboxLayerProps> = ({
         setDrag(null);
         if (e?.type !== 'pointerup') return;
         if (!dragging) {
-          if (active) {
+          if (active && finger && selectedId !== box.id) selectByFinger();
+          else if (active) {
             // The bar's field kept its focus (see onMouseDown below), so the
             // box typed in there has not been saved by a blur.
             if (coarse && editingId) onCommit();
@@ -249,6 +296,7 @@ const TextboxLayer: React.FC<TextboxLayerProps> = ({
           onMove(box.id, box.box.x + dx / frame.rect.width, box.box.y + dy / frame.rect.height);
         }
         if (!active) onSelect?.(box.id);
+        else if (finger) selectByFinger();
       },
     });
   };
@@ -290,7 +338,7 @@ const TextboxLayer: React.FC<TextboxLayerProps> = ({
   return (
     // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions
     <div
-      ref={layerRef}
+      ref={setLayer}
       data-testid='textbox-layer'
       className='absolute inset-0 overflow-hidden'
       style={{ pointerEvents: active ? 'auto' : 'none', cursor: active ? 'text' : undefined }}
@@ -312,6 +360,14 @@ const TextboxLayer: React.FC<TextboxLayerProps> = ({
         // once the edit ends and the box stays selected.
         const grips = marked && !!onResize && !(coarse && editing);
         const typedInBar = coarse && editing;
+        const shownAt = {
+          left: placed.left + (moving?.dx ?? 0),
+          top: placed.top + (moving?.dy ?? 0),
+          width: Math.max(1, placed.width),
+        };
+        const deleteSpot = coarse
+          ? touchDeleteSpot(shownAt, FRAME_PAD, layerSize)
+          : { top: grips ? DELETE_ABOVE_GRIP : 0, right: grips ? -FRAME_PAD : 0 };
         // Only a box the tool or a desktop click owns shows its outline; a
         // selectable one hints at itself under the pointer.
         const outline = active
@@ -344,9 +400,9 @@ const TextboxLayer: React.FC<TextboxLayerProps> = ({
               outline,
             )}
             style={{
-              left: placed.left + (moving?.dx ?? 0),
-              top: placed.top + (moving?.dy ?? 0),
-              width: Math.max(1, placed.width),
+              left: shownAt.left,
+              top: shownAt.top,
+              width: shownAt.width,
               // A set height holds the box open; longer text still grows it.
               minHeight: placed.minHeight,
               fontSize: `${placed.fontSize}px`,
@@ -423,30 +479,40 @@ const TextboxLayer: React.FC<TextboxLayerProps> = ({
             )}
             {marked && (
               // On the top right corner; with grips shown, above the top
-              // right one, clear of its hit area.
+              // right one, clear of its hit area. A finger's sits outside
+              // the frame, on screen.
               <AnnotationDeleteButton
-                top={grips ? DELETE_ABOVE_GRIP : 0}
-                right={grips ? -FRAME_PAD : 0}
+                top={deleteSpot.top}
+                right={deleteSpot.right}
                 onDelete={() => onDelete(box.id)}
               />
             )}
             {grips &&
-              TEXTBOX_HANDLES.map((handle) => (
+              (coarse ? TOUCH_HANDLES : TEXTBOX_HANDLES).map((handle) => (
                 <div
                   key={handle}
                   data-testid={`textbox-handle-${handle}-${box.id}`}
                   aria-hidden='true'
-                  // A transparent hit area around a small square in the text color.
-                  className='absolute z-10 flex h-6 w-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center'
+                  // A transparent hit area around a small square in the text
+                  // color: 24 px for a mouse, 40 px for a finger.
+                  className={clsx(
+                    'absolute z-10 flex -translate-x-1/2 -translate-y-1/2 items-center justify-center',
+                    coarse ? 'h-10 w-10' : 'h-6 w-6',
+                  )}
                   style={{
-                    ...HANDLE_SPOT[handle],
+                    ...(coarse
+                      ? touchGripSpot(shownAt, FRAME_PAD, layerSize, handle === 'e')
+                      : HANDLE_SPOT[handle]),
                     cursor: handleCursor(handle),
                     touchAction: 'none',
                   }}
                   onPointerDown={(event) => startResize(event, box, frame, handle)}
                 >
                   <span
-                    className='block h-2.5 w-2.5 rounded-[2px] border border-white'
+                    className={clsx(
+                      'block rounded-[2px] border border-white',
+                      coarse ? 'h-3.5 w-3.5' : 'h-2.5 w-2.5',
+                    )}
                     style={{
                       backgroundColor: 'currentColor',
                       boxShadow: '0 0 0 1px rgb(0 0 0 / 0.35)',
