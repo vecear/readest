@@ -136,6 +136,41 @@ describe('TextboxLayer, text tool on, with a finger', () => {
     expect(p.onEdit).not.toHaveBeenCalled();
   });
 
+  it('gives a selected box exactly four corner grips, each a 40 px touch target', () => {
+    render(<TextboxLayer {...props({ selectedId: 'a' })} />);
+    const grips = screen.getAllByTestId(/^textbox-handle-/);
+    // The bottom ones last, so they win where a short box's corners meet.
+    expect(grips.map((el) => el.dataset['testid'])).toEqual([
+      'textbox-handle-nw-a',
+      'textbox-handle-ne-a',
+      'textbox-handle-sw-a',
+      'textbox-handle-se-a',
+    ]);
+    for (const grip of grips) {
+      expect(grip.className).toMatch(/\bh-10\b/);
+      expect(grip.className).toMatch(/\bw-10\b/);
+      expect(grip.style.touchAction).toBe('none');
+    }
+  });
+
+  it('resizes from the top left grip, moving the left and top edges', () => {
+    const p = props({ selectedId: 'a' });
+    render(<TextboxLayer {...p} />);
+    const grip = screen.getByTestId('textbox-handle-nw-a');
+    fireEvent.pointerDown(grip, { clientX: 244, clientY: 444, pointerType: 'touch', pointerId: 2 });
+    fireEvent.pointerMove(window, { clientX: 184, clientY: 404, pointerType: 'touch' });
+    fireEvent.pointerUp(window, { clientX: 184, clientY: 404, pointerType: 'touch' });
+    expect(p.onResize).toHaveBeenCalledTimes(1);
+    const [id, geometry] = vi.mocked(p.onResize).mock.calls[0]!;
+    expect(id).toBe('a');
+    // 60 px left and 40 px up on a 600 x 800 page; the right and bottom stay.
+    expect(geometry.x).toBeCloseTo(0.25 - 60 / 600);
+    expect(geometry.w).toBeCloseTo(0.3 + 60 / 600);
+    expect(geometry.y).toBeCloseTo(0.5 - 40 / 800);
+    expect(geometry.y + geometry.h!).toBeCloseTo(0.5);
+    expect(p.onMove).not.toHaveBeenCalled();
+  });
+
   it('shows a delete button on a selected box that deletes it', () => {
     const p = props({ selectedId: 'a' });
     render(<TextboxLayer {...p} />);
@@ -182,6 +217,11 @@ describe('TextboxLayer, text tool on, with a mouse', () => {
     rerender(<TextboxLayer {...p} selectedId='a' />);
     expect(screen.getAllByTestId(/^textbox-handle-/)).toHaveLength(8);
     expect(screen.getByTestId('textbox-handle-se-a').className).toMatch(/\bh-6 w-6\b/);
+    expect(screen.getByTestId('textbox-handle-e-a').style.left).toBe('calc(100% + 6px)');
+    // The delete button as before: above the top right grip.
+    const del = screen.getByRole('button', { name: 'Delete' });
+    expect(del.style.top).toBe('-40px');
+    expect(del.style.right).toBe('-6px');
   });
 
   it('does not select a box it only drags', () => {
@@ -198,34 +238,129 @@ describe('TextboxLayer, text tool on, with a mouse', () => {
 describe('touch controls placement', () => {
   const layer = { width: 700, height: 850 };
 
-  it('puts the grip just outside the corner when there is room', () => {
-    const spot = touchGripSpot({ left: 100, top: 100, width: 200 }, 6, null);
-    expect(spot).toEqual({ left: 'calc(100% + 6px)', top: 'calc(100% + 6px)' });
+  const corners = ['nw', 'ne', 'sw', 'se'] as const;
+  type Box = { left: number; top: number; width: number };
+
+  /** A CSS length the way the browser resolves it, for a box `height` px tall. */
+  const resolve = (css: string, height: number): number => {
+    const min = /^min\(calc\(100% \+ (-?[\d.]+)px\), (-?[\d.]+)px\)$/.exec(css);
+    if (min) return Math.min(height + parseFloat(min[1]!), parseFloat(min[2]!));
+    const below = /^calc\(100% \+ (-?[\d.]+)px\)$/.exec(css);
+    if (below) return height + parseFloat(below[1]!);
+    const px = /^(-?[\d.]+)px$/.exec(css);
+    if (px) return parseFloat(px[1]!);
+    throw new Error(`unexpected CSS length ${css}`);
+  };
+
+  /** Each grip's center on the layer, for a box `height` px tall. */
+  const gripCenters = (b: Box, height: number) =>
+    corners.map((corner) => {
+      const spot = touchGripSpot(b, 6, layer, corner);
+      return {
+        corner,
+        x: b.left + resolve(spot.left, height),
+        y: b.top + resolve(spot.top, height),
+      };
+    });
+
+  const deleteCenter = (b: Box) => {
+    const spot = touchDeleteSpot(b, 6, layer);
+    return { x: b.left + b.width - spot.right, y: b.top + spot.top };
+  };
+
+  /** Two 40 px targets overlap when their centers are under 40 px apart on both axes. */
+  const overlaps = (a: { x: number; y: number }, b: { x: number; y: number }) =>
+    Math.abs(a.x - b.x) < 40 && Math.abs(a.y - b.y) < 40;
+
+  it('puts the grips just outside the corners when there is no layer to keep to', () => {
+    const b = { left: 100, top: 100, width: 200 };
+    expect(touchGripSpot(b, 6, null, 'nw')).toEqual({ left: '-6px', top: '-6px' });
+    expect(touchGripSpot(b, 6, null, 'ne')).toEqual({ left: '206px', top: '-6px' });
+    expect(touchGripSpot(b, 6, null, 'sw')).toEqual({ left: '-6px', top: 'calc(100% + 6px)' });
+    expect(touchGripSpot(b, 6, null, 'se')).toEqual({ left: '206px', top: 'calc(100% + 6px)' });
   });
 
-  it('keeps the grip a half target inside the layer edges', () => {
-    const spot = touchGripSpot({ left: 520, top: 790, width: 180 }, 6, layer);
-    expect(spot.left).toBe('min(calc(100% + 6px), 160px)');
-    expect(spot.top).toBe('min(calc(100% + 6px), 40px)');
+  it('puts the grips just outside the corners when there is room', () => {
+    const b = { left: 100, top: 300, width: 200 };
+    const at = gripCenters(b, 50);
+    expect(at).toEqual([
+      { corner: 'nw', x: 94, y: 294 },
+      { corner: 'ne', x: 306, y: 294 },
+      { corner: 'sw', x: 94, y: 356 },
+      { corner: 'se', x: 306, y: 356 },
+    ]);
   });
 
-  it('puts the delete button above the top right corner when there is room', () => {
-    // Center 26 px above the top edge and 6 px right of the right edge.
+  it('keeps each grip a half target inside the layer edge its box touches', () => {
+    // Left and top edges.
+    for (const g of gripCenters({ left: 0, top: 0, width: 200 }, 50)) {
+      expect(g.x).toBeGreaterThanOrEqual(20);
+      expect(g.y).toBeGreaterThanOrEqual(20);
+    }
+    // Right and bottom edges: the bottom from CSS, as min().
+    const b = { left: 520, top: 790, width: 180 };
+    expect(touchGripSpot(b, 6, layer, 'se')).toEqual({
+      left: '160px',
+      top: 'min(calc(100% + 6px), 40px)',
+    });
+    for (const g of gripCenters(b, 60)) {
+      expect(g.x).toBeLessThanOrEqual(700 - 20);
+      expect(g.y).toBeLessThanOrEqual(850 - 20);
+    }
+  });
+
+  it('leaves the middle of a short box clear of the grips, to drag it by', () => {
+    const b = { left: 100, top: 300, width: 200 };
+    const [nw, ne] = gripCenters(b, 14);
+    const middle = b.left + b.width / 2;
+    expect(middle).toBeGreaterThan(nw!.x + 20);
+    expect(middle).toBeLessThan(ne!.x - 20);
+  });
+
+  it('puts the delete button a full target above the top right grip when there is room', () => {
+    // Center 46 px above the top edge and 6 px right of the right edge.
     expect(touchDeleteSpot({ left: 100, top: 300, width: 200 }, 6, layer)).toEqual({
-      top: -26,
+      top: -46,
       right: -6,
     });
   });
 
-  it('moves the delete button beside the box when there is no room above', () => {
+  it('moves the delete button right of the top right grip when there is no room above', () => {
     const spot = touchDeleteSpot({ left: 300, top: 10, width: 200 }, 6, layer);
-    // Center left of the top left corner, its target level with the box top.
-    expect(300 + 200 - spot.right).toBe(300 - 6 - 20);
-    expect(spot.top).toBe(20);
+    // Level with the top grips (held 20 px down), a full target right of them.
+    expect(300 + 200 - spot.right).toBe(506 + 40);
+    expect(10 + spot.top).toBe(20);
+  });
+
+  it('moves it left of the top left grip at the top right corner of the layer', () => {
+    const spot = touchDeleteSpot({ left: 500, top: 0, width: 200 }, 6, layer);
+    expect(500 + 200 - spot.right).toBe(494 - 40);
   });
 
   it('keeps the delete button inside the layer at its right edge', () => {
     const spot = touchDeleteSpot({ left: 500, top: 300, width: 200 }, 6, layer);
     expect(500 + 200 - spot.right).toBe(700 - 20);
+  });
+
+  it.each([
+    ['in the open', { left: 100, top: 300, width: 200 }],
+    ['at the top edge', { left: 100, top: 0, width: 200 }],
+    ['at the right edge', { left: 500, top: 300, width: 200 }],
+    ['at the top left corner', { left: 0, top: 0, width: 200 }],
+    ['at the top right corner', { left: 500, top: 0, width: 200 }],
+    ['across the whole top', { left: 0, top: 0, width: 700 }],
+  ])('keeps the delete button off every grip for a box %s', (_name, b) => {
+    for (const height of [10, 60]) {
+      const del = deleteCenter(b);
+      expect(del.x).toBeGreaterThanOrEqual(20);
+      expect(del.x).toBeLessThanOrEqual(700 - 20);
+      expect(del.y).toBeGreaterThanOrEqual(20);
+      for (const grip of gripCenters(b, height)) {
+        expect({ corner: grip.corner, overlaps: overlaps(del, grip) }).toEqual({
+          corner: grip.corner,
+          overlaps: false,
+        });
+      }
+    }
   });
 });

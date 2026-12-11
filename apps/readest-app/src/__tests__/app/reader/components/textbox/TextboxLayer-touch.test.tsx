@@ -66,12 +66,18 @@ afterEach(() => {
 describe('TextboxLayer on a touch screen', () => {
   it('hides the grips while typing, so they do not cover the text', () => {
     render(<TextboxLayer {...editing()} />);
-    expect(screen.queryByTestId('textbox-handle-e-a')).toBeNull();
+    expect(screen.queryAllByTestId(/^textbox-handle-/)).toHaveLength(0);
   });
 
-  it('still offers the grips on a selected box that is not being typed in', () => {
+  it('still offers the corner grips on a selected box that is not being typed in', () => {
     render(<TextboxLayer {...props({ selectedId: 'a' })} />);
-    expect(screen.getByTestId('textbox-handle-e-a')).toBeTruthy();
+    const grips = screen.getAllByTestId(/^textbox-handle-/).map((el) => el.dataset['testid']);
+    expect(grips).toEqual([
+      'textbox-handle-nw-a',
+      'textbox-handle-ne-a',
+      'textbox-handle-sw-a',
+      'textbox-handle-se-a',
+    ]);
   });
 
   it('types in a floating bar at a readable size instead of on the page', () => {

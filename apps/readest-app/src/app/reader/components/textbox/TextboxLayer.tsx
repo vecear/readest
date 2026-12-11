@@ -20,7 +20,7 @@ import {
 import { followPointerDrag } from '../annotationSelect/pointerDrag';
 import AnnotationDeleteButton from './AnnotationDeleteButton';
 import { inTextboxPanel } from './panelTarget';
-import { touchDeleteSpot, touchGripSpot, type LayerSize } from './touchControls';
+import { touchDeleteSpot, touchGripSpot, type LayerSize, type TouchCorner } from './touchControls';
 import TextboxInputBar from './TextboxInputBar';
 import { useCoarsePointer } from './useCoarsePointer';
 
@@ -28,10 +28,10 @@ import { useCoarsePointer } from './useCoarsePointer';
 const DRAG_THRESHOLD = 4;
 // A finger wobbles further on a tap (Android's touch slop is 8 dp).
 const TOUCH_DRAG_THRESHOLD = 10;
-// On a touch screen a selected box has two grips, its right side (width)
-// and its bottom right corner (both): eight 40 px targets would cover a short
-// box and leave nothing to drag. The corner comes last, on top where they meet.
-const TOUCH_HANDLES: readonly TextboxHandle[] = ['e', 'se'];
+// On a touch screen a selected box has a grip on each corner and none on the
+// sides: eight 40 px targets would cover a short box and leave nothing to
+// drag. The bottom ones come last, on top where a short box's corners meet.
+const TOUCH_HANDLES: readonly TouchCorner[] = ['nw', 'ne', 'sw', 'se'];
 // CSS px per wheel delta unit, by WheelEvent.deltaMode (pixel, line, page).
 const WHEEL_LINE_PX = 16;
 // The selection frame and its grips sit this far (CSS px) outside the text.
@@ -480,7 +480,7 @@ const TextboxLayer: React.FC<TextboxLayerProps> = ({
             {marked && (
               // On the top right corner; with grips shown, above the top
               // right one, clear of its hit area. A finger's sits outside
-              // the frame, on screen.
+              // the frame, on screen, clear of the four corner grips.
               <AnnotationDeleteButton
                 top={deleteSpot.top}
                 right={deleteSpot.right}
@@ -501,7 +501,7 @@ const TextboxLayer: React.FC<TextboxLayerProps> = ({
                   )}
                   style={{
                     ...(coarse
-                      ? touchGripSpot(shownAt, FRAME_PAD, layerSize, handle === 'e')
+                      ? touchGripSpot(shownAt, FRAME_PAD, layerSize, handle as TouchCorner)
                       : HANDLE_SPOT[handle]),
                     cursor: handleCursor(handle),
                     touchAction: 'none',
