@@ -35,7 +35,10 @@ export type DisplayProfileLayouts = Partial<
  */
 export const COMPACT_MAX_SHORT_SIDE = 600;
 
-/** Wait for a fold, unfold or turn to settle before laying the book out again. */
+/**
+ * Once a fold, unfold or turn has settled for this long, the profile is
+ * checked again; the change itself is applied as soon as the window resizes.
+ */
 export const PROFILE_RESIZE_DEBOUNCE_MS = 200;
 
 /**

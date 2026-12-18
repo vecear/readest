@@ -57,6 +57,40 @@ describe('setFixedLayoutFlow', () => {
     expect(renderer.setAttribute).toHaveBeenCalledTimes(1);
   });
 
+  it('leaves the spread alone while scrolled and writes it once paginated', () => {
+    const renderer = fakeFixedLayout(14);
+    renderer.setAttribute('spread', 'auto');
+    renderer.setAttribute.mockClear();
+    // Landscape -> portrait: the portrait spread waits.
+    setFixedLayoutFlow(renderer, 'scrolled', 'none');
+    expect(renderer.setAttribute.mock.calls).toEqual([['flow', 'scrolled']]);
+    expect(renderer.getAttribute('spread')).toBe('auto');
+    // Portrait -> landscape: the spread never changed, so it is not written.
+    renderer.setAttribute.mockClear();
+    setFixedLayoutFlow(renderer, 'paginated', 'auto');
+    expect(renderer.setAttribute.mock.calls).toEqual([['flow', 'paginated']]);
+  });
+
+  it('writes a changed spread after the flow when leaving scrolled flow', () => {
+    const renderer = fakeFixedLayout(14);
+    renderer.setAttribute('flow', 'scrolled');
+    renderer.setAttribute('spread', 'none');
+    renderer.setAttribute.mockClear();
+    setFixedLayoutFlow(renderer, 'paginated', 'auto');
+    expect(renderer.setAttribute.mock.calls).toEqual([
+      ['flow', 'paginated'],
+      ['spread', 'auto'],
+    ]);
+  });
+
+  it('writes a changed spread when the flow stays paginated', () => {
+    const renderer = fakeFixedLayout(14);
+    renderer.setAttribute('spread', 'auto');
+    renderer.setAttribute.mockClear();
+    setFixedLayoutFlow(renderer, 'paginated', 'none');
+    expect(renderer.setAttribute.mock.calls).toEqual([['spread', 'none']]);
+  });
+
   it('does not navigate when no page was on screen', () => {
     const renderer = fakeFixedLayout(-1);
     setFixedLayoutFlow(renderer, 'scrolled');

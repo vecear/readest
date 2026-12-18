@@ -228,6 +228,7 @@ const ViewMenu: React.FC<ViewMenuProps> = ({
         flowView.renderer,
         isScrolledMode ? 'scrolled' : 'paginated',
         !!bookData?.isFixedLayout,
+        getCurrentRendererLayout(viewSettings!).spreadMode,
       );
     getView(bookKey)?.renderer.setAttribute(
       'max-inline-size',

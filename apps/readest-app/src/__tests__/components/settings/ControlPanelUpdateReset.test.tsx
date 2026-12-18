@@ -65,6 +65,9 @@ vi.mock('@/helpers/displayProfile', () => ({ rememberProfileLayout: vi.fn() }));
 vi.mock('@/utils/telemetry', () => ({ optInTelemetry: vi.fn(), optOutTelemetry: vi.fn() }));
 vi.mock('@/components/settings/PageTurnerSettings', () => ({ default: () => null }));
 vi.mock('@/utils/style', () => ({ getStyles: () => '' }));
+vi.mock('@/hooks/useDuoPose', () => ({
+  getCurrentRendererLayout: () => ({ spreadMode: 'auto' }),
+}));
 vi.mock('@/app/reader/hooks/useCapturedTurn', () => ({ applyPageTurnAttributes: vi.fn() }));
 
 const autoCheckSwitch = () =>

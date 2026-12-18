@@ -1709,29 +1709,39 @@ const FoliateViewer: React.FC<{
   // move the screen to another display profile, whose layout then applies in
   // place. The margin, style and Duo effects follow the new view settings;
   // flow, animation, spread / columns and the turn attributes are set here.
-  // iPhone Duo keeps its own pose layouts.
+  // iPhone Duo keeps its own pose layouts. The new profile applies in the
+  // resize event itself, before the renderer lays out the old layout at the
+  // new size and in the same React render as the resize, rather than a
+  // debounce later; a profile that did not change costs a lookup. A check
+  // once the resizes settle covers a fold or turn that passes through
+  // another profile on the way.
   useEffect(() => {
     if (!FORK_DISPLAY_PROFILES || isIPhoneDuo) return;
     let timer: ReturnType<typeof setTimeout> | undefined;
+    const applyProfile = () => {
+      const view = viewRef.current;
+      if (!view) return;
+      const next = applyProfileLayout(bookKey);
+      if (!next) return;
+      const { renderer } = view;
+      const isFixedLayout = bookDoc.rendition?.layout === 'pre-paginated';
+      const flow = next.scrolled ? 'scrolled' : 'paginated';
+      const layout = getCurrentRendererLayout(next);
+      if (bookDoc.rendition && isFixedLayout) {
+        // The spread waits for paginated flow (see setFixedLayoutFlow).
+        bookDoc.rendition.spread = layout.spreadMode;
+        setFixedLayoutFlow(renderer, flow, layout.spreadMode);
+      } else if ((renderer.getAttribute('flow') ?? 'paginated') !== flow) {
+        renderer.setAttribute('flow', flow);
+      }
+      renderer.toggleAttribute('animated', !!next.animated && !next.isEink);
+      if (!isFixedLayout) applyRendererLayout(renderer, layout, bookDoc.rendition);
+      applyPageTurnAttributes(view, next, isFixedLayout);
+    };
     const handleResize = () => {
+      applyProfile();
       clearTimeout(timer);
-      timer = setTimeout(() => {
-        const view = viewRef.current;
-        if (!view) return;
-        const next = applyProfileLayout(bookKey);
-        if (!next) return;
-        const { renderer } = view;
-        const isFixedLayout = bookDoc.rendition?.layout === 'pre-paginated';
-        const flow = next.scrolled ? 'scrolled' : 'paginated';
-        if (isFixedLayout) {
-          setFixedLayoutFlow(renderer, flow);
-        } else if ((renderer.getAttribute('flow') ?? 'paginated') !== flow) {
-          renderer.setAttribute('flow', flow);
-        }
-        renderer.toggleAttribute('animated', !!next.animated && !next.isEink);
-        applyRendererLayout(renderer, getCurrentRendererLayout(next), bookDoc.rendition);
-        applyPageTurnAttributes(view, next, isFixedLayout);
-      }, PROFILE_RESIZE_DEBOUNCE_MS);
+      timer = setTimeout(applyProfile, PROFILE_RESIZE_DEBOUNCE_MS);
     };
     window.addEventListener('resize', handleResize);
     return () => {

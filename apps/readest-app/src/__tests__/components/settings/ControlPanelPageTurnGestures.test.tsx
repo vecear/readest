@@ -61,6 +61,9 @@ vi.mock('@/utils/telemetry', () => ({
 }));
 vi.mock('@/components/settings/PageTurnerSettings', () => ({ default: () => null }));
 vi.mock('@/utils/style', () => ({ getStyles: () => '' }));
+vi.mock('@/hooks/useDuoPose', () => ({
+  getCurrentRendererLayout: () => ({ spreadMode: 'auto' }),
+}));
 vi.mock('@/utils/config', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/utils/config')>()),
   getMaxInlineSize: () => 720,

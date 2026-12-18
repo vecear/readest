@@ -154,6 +154,12 @@ vi.mock('@/store/themeStore', () => ({
   }),
 }));
 
+// The spread a fixed-layout book returns to when it leaves scrolled flow.
+vi.mock('@/hooks/useDuoPose', () => ({
+  useDuoPose: () => 'off',
+  getCurrentRendererLayout: () => ({ spreadMode: 'none' }),
+}));
+
 vi.mock('@/components/command-palette', () => ({
   useCommandPalette: () => ({
     open: vi.fn(),
@@ -255,6 +261,11 @@ describe('useBookShortcuts', () => {
     });
     expect(mockView.renderer.setAttribute).toHaveBeenCalledWith('flow', 'paginated');
     expect(mockApplyPageTurnAttributes).toHaveBeenCalledWith(mockView, currentViewSettings, fixed);
+    // A fixed layout catches up on its spread once it is paginated again.
+    const spreadCalls = mockView.renderer.setAttribute.mock.calls.filter(
+      (call: unknown[]) => call[0] === 'spread',
+    );
+    expect(spreadCalls).toEqual(fixed ? [['spread', 'none']] : []);
   });
 
   it('routes page-turn shortcuts to reading ruler movement when enabled', () => {
