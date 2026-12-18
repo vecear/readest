@@ -100,6 +100,9 @@ import {
 } from '../utils/iframeEventHandlers';
 import { getCurrentRendererLayout, useDuoPose } from '@/hooks/useDuoPose';
 import { applyRendererLayout } from '@/utils/duo';
+import { FORK_DISPLAY_PROFILES } from '@/utils/fork';
+import { PROFILE_RESIZE_DEBOUNCE_MS } from '@/utils/displayProfile';
+import { applyProfileLayout } from '@/helpers/displayProfile';
 import { getLockedPanX } from '../utils/lockedPan';
 import { getDirFromUILanguage } from '@/utils/rtl';
 import { isTauriAppPlatform } from '@/services/environment';
@@ -1700,6 +1703,39 @@ const FoliateViewer: React.FC<{
     viewSettings?.spreadMode,
     viewSettings?.columnGapPx,
   ]);
+
+  // Fork (FORK_DISPLAY_PROFILES): folding, unfolding or turning the device can
+  // move the screen to another display profile, whose layout then applies in
+  // place. The margin, style and Duo effects follow the new view settings;
+  // flow, animation, spread / columns and the turn attributes are set here.
+  // iPhone Duo keeps its own pose layouts.
+  useEffect(() => {
+    if (!FORK_DISPLAY_PROFILES || isIPhoneDuo) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const handleResize = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        const view = viewRef.current;
+        if (!view) return;
+        const next = applyProfileLayout(bookKey);
+        if (!next) return;
+        const { renderer } = view;
+        const flow = next.scrolled ? 'scrolled' : 'paginated';
+        if ((renderer.getAttribute('flow') ?? 'paginated') !== flow) {
+          renderer.setAttribute('flow', flow);
+        }
+        renderer.toggleAttribute('animated', !!next.animated && !next.isEink);
+        applyRendererLayout(renderer, getCurrentRendererLayout(next), bookDoc.rendition);
+        applyPageTurnAttributes(view, next, bookDoc.rendition?.layout === 'pre-paginated');
+      }, PROFILE_RESIZE_DEBOUNCE_MS);
+    };
+    window.addEventListener('resize', handleResize);
+    return () => {
+      window.removeEventListener('resize', handleResize);
+      clearTimeout(timer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bookKey, bookDoc, isIPhoneDuo]);
 
   useEffect(() => {
     if (viewRef.current && viewRef.current.renderer && viewSettings) {

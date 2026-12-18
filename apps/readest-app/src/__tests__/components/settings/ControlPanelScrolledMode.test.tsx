@@ -62,6 +62,11 @@ vi.mock('@/helpers/settings', () => ({
   saveSysSettings: vi.fn(),
 }));
 
+const rememberProfileLayout = vi.fn();
+vi.mock('@/helpers/displayProfile', () => ({
+  rememberProfileLayout: (...args: unknown[]) => rememberProfileLayout(...args),
+}));
+
 vi.mock('@/services/environment', () => ({
   isTauriAppPlatform: () => false,
   getInitializedAppService: () => null,
@@ -103,6 +108,7 @@ afterEach(() => {
   cleanup();
   currentIsFixedLayout = false;
   applyPageTurnAttributes.mockClear();
+  rememberProfileLayout.mockClear();
 });
 
 describe('Settings > Behavior > Scroll', () => {
@@ -200,5 +206,28 @@ describe('Settings > Behavior > Open Images', () => {
       false,
       false,
     );
+  });
+});
+
+// Readest CCL: Scrolled Mode and Paging Animation are remembered for the
+// current display profile (FORK_DISPLAY_PROFILES) next to the usual save.
+describe('display profile layouts', () => {
+  it('remembers Scrolled Mode when it is toggled, not on mount', () => {
+    render(<ControlPanel bookKey='test' onRegisterReset={() => {}} />);
+    expect(rememberProfileLayout).not.toHaveBeenCalled();
+
+    fireEvent.click(scrolledModeSwitch()!);
+
+    expect(rememberProfileLayout).toHaveBeenCalledWith({}, 'test', { scrolled: true });
+    expect(saveViewSettings).toHaveBeenCalledWith({}, 'test', 'scrolled', true);
+  });
+
+  it('remembers Paging Animation when it is toggled, not on mount', () => {
+    render(<ControlPanel bookKey='test' onRegisterReset={() => {}} />);
+    expect(rememberProfileLayout).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Paging Animation' }));
+
+    expect(rememberProfileLayout).toHaveBeenCalledWith({}, 'test', { animated: true });
   });
 });

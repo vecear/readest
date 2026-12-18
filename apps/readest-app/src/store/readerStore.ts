@@ -38,6 +38,13 @@ import { useLibraryStore } from './libraryStore';
 import { clearBookProgress, getBookProgress, setBookProgress } from './readerProgressStore';
 import { uniqueId } from '@/utils/misc';
 import { getWidePages, type WidePagesOptions } from '@/utils/spread';
+import {
+  clearAppliedProfileLayout,
+  getCurrentProfileLayout,
+  keepBaseProfileFields,
+  readDisplayProfile,
+  setAppliedProfileLayout,
+} from '@/utils/displayProfile';
 
 interface ViewState {
   /* Unique key for each book view */
@@ -149,7 +156,8 @@ function saveBookViewSettings(key: string, viewState: ViewState, viewSettings: V
             // The sidebar tab is written to the book config only, so keep
             // it rather than the live copy's stale value (#6836).
             viewSettings: {
-              ...viewSettings,
+              // Fork: the display profile's layout stays out of the book config.
+              ...keepBaseProfileFields(key, bookData.config?.viewSettings, viewSettings),
               sideBarTab: bookData.config?.viewSettings?.sideBarTab ?? viewSettings.sideBarTab,
             },
           },
@@ -211,6 +219,7 @@ export const useReaderStore = create<ReaderStore>((set, get) => ({
     // Drop the per-book progress entry alongside the view state so the
     // standalone progress store doesn't leak across opens/closes.
     clearBookProgress(key);
+    clearAppliedProfileLayout(key);
     set((state) => {
       const viewStates = { ...state.viewStates };
       delete viewStates[key];
@@ -442,6 +451,11 @@ export const useReaderStore = create<ReaderStore>((set, get) => ({
       }));
       const configViewSettings = config.viewSettings!;
       const globalViewSettings = settings.globalViewSettings;
+      // Fork: this screen's display profile layout goes over both (FORK_DISPLAY_PROFILES).
+      const profile = readDisplayProfile();
+      const profileLayout = getCurrentProfileLayout(settings, isFixedLayout);
+      if (profile) setAppliedProfileLayout(key, profile, profileLayout);
+      else clearAppliedProfileLayout(key);
       set((state) => ({
         viewStates: {
           ...state.viewStates,
@@ -461,7 +475,7 @@ export const useReaderStore = create<ReaderStore>((set, get) => ({
             syncing: false,
             gridInsets: null,
             previewMode: false,
-            viewSettings: { ...globalViewSettings, ...configViewSettings },
+            viewSettings: { ...globalViewSettings, ...configViewSettings, ...profileLayout },
           },
         },
       }));

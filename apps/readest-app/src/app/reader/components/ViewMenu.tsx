@@ -42,7 +42,8 @@ import { nextThemeMode } from '@/utils/ambientLight';
 import { saveViewSettings } from '@/helpers/settings';
 import { canToggleFullScreen, toggleFullScreen } from '@/utils/window';
 import { setCoverSpread } from '@/utils/spread';
-import { FORK_DISABLE_READEST_ACCOUNT } from '@/utils/fork';
+import { FORK_DISABLE_READEST_ACCOUNT, FORK_DISPLAY_PROFILES } from '@/utils/fork';
+import { rememberProfileLayout } from '@/helpers/displayProfile';
 import MenuItem from '@/components/MenuItem';
 import Menu from '@/components/Menu';
 
@@ -216,6 +217,8 @@ const ViewMenu: React.FC<ViewMenuProps> = ({
 
   useEffect(() => {
     if (isScrolledMode === viewSettings!.scrolled) return;
+    if (FORK_DISPLAY_PROFILES)
+      void rememberProfileLayout(envConfig, bookKey, { scrolled: isScrolledMode });
     viewSettings!.scrolled = isScrolledMode;
     if (!isScrolledMode && webtoonMode) setWebtoonMode(false);
     getView(bookKey)?.renderer.setAttribute('flow', isScrolledMode ? 'scrolled' : 'paginated');
@@ -300,6 +303,7 @@ const ViewMenu: React.FC<ViewMenuProps> = ({
 
   useEffect(() => {
     if (spreadMode === viewSettings.spreadMode) return;
+    if (FORK_DISPLAY_PROFILES) void rememberProfileLayout(envConfig, bookKey, { spreadMode });
     viewSettings.spreadMode = spreadMode;
     getView(bookKey)?.renderer.setAttribute('spread', spreadMode);
     setViewSettings(bookKey, viewSettings);

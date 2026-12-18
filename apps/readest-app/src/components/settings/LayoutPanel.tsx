@@ -24,6 +24,8 @@ import {
   SettingsSelect,
   SettingsSwitchRow,
 } from './primitives';
+import { FORK_DISPLAY_PROFILES } from '@/utils/fork';
+import { rememberProfileLayout } from '@/helpers/displayProfile';
 import NumberInput from './NumberInput';
 import ColorInput from './theme/ColorInput';
 import { Toggle } from '../primitives/toggle';
@@ -322,6 +324,7 @@ const LayoutPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterRese
 
   useEffect(() => {
     if (maxColumnCount === viewSettings.maxColumnCount) return;
+    if (FORK_DISPLAY_PROFILES) void rememberProfileLayout(envConfig, bookKey, { maxColumnCount });
     saveViewSettings(envConfig, bookKey, 'maxColumnCount', maxColumnCount, false, false);
     const newViewSettings = getViewSettings(bookKey)!;
     view?.renderer.setAttribute('max-column-count', maxColumnCount);

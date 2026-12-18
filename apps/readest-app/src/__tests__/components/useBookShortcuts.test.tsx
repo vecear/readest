@@ -115,6 +115,11 @@ vi.mock('@/helpers/settings', () => ({
   saveViewSettings: (...args: unknown[]) => mockSaveViewSettings(...args),
 }));
 
+const mockRememberProfileLayout = vi.fn();
+vi.mock('@/helpers/displayProfile', () => ({
+  rememberProfileLayout: (...args: unknown[]) => mockRememberProfileLayout(...args),
+}));
+
 vi.mock('@/context/EnvContext', () => ({
   useEnv: () => ({ envConfig: { appPlatform: 'web' } }),
 }));
@@ -227,13 +232,21 @@ describe('useBookShortcuts', () => {
   ])('keeps scroll-mode shortcut gestures in step for fixed layout=%s', (fixed) => {
     currentBookData.isFixedLayout = fixed;
     render(<Harness />);
+    mockRememberProfileLayout.mockClear();
     shortcutState.actions?.['onToggleScrollMode']?.();
     expect(currentViewSettings.scrolled).toBe(true);
     expect(mockView.renderer.setAttribute).toHaveBeenCalledWith('flow', 'scrolled');
     expect(mockApplyPageTurnAttributes).toHaveBeenCalledWith(mockView, currentViewSettings, fixed);
+    // Readest CCL: remembered for the current display profile.
+    expect(mockRememberProfileLayout).toHaveBeenLastCalledWith(expect.anything(), 'book-1', {
+      scrolled: true,
+    });
     mockApplyPageTurnAttributes.mockClear();
     shortcutState.actions?.['onToggleScrollMode']?.();
     expect(currentViewSettings.scrolled).toBe(false);
+    expect(mockRememberProfileLayout).toHaveBeenLastCalledWith(expect.anything(), 'book-1', {
+      scrolled: false,
+    });
     expect(mockView.renderer.setAttribute).toHaveBeenCalledWith('flow', 'paginated');
     expect(mockApplyPageTurnAttributes).toHaveBeenCalledWith(mockView, currentViewSettings, fixed);
   });

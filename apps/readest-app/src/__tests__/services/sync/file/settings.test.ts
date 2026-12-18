@@ -578,3 +578,48 @@ describe('theme and shortcuts (kept in localStorage)', () => {
     expect(remote().updatedAt).toBe(30_500);
   });
 });
+
+// Readest CCL: display profile layouts belong to the device's screens, so
+// they neither leave this device nor get replaced or cleared by another's.
+describe('display profile layouts stay on this device', () => {
+  const layouts = { compact: { fixed: { scrolled: true, spreadMode: 'none' as const } } };
+
+  test('are never written to the synced file', async () => {
+    setLocal({ ...local(), displayProfileLayouts: layouts });
+    expect(toSyncableSettings(local())).not.toHaveProperty('displayProfileLayouts');
+
+    const { provider, remote } = memoryProvider();
+    expect(await syncSettingsFile(envConfig, provider, 'silent')).toBe('pushed');
+    expect(remote().settings).not.toHaveProperty('displayProfileLayouts');
+  });
+
+  test('survive a newer remote file that has its own or none', async () => {
+    setLocal({ ...local(), displayProfileLayouts: layouts });
+    const { provider, setRemote } = memoryProvider();
+    noteLocalSettings(local(), 1_000);
+    setRemote(5_000, {
+      ...toSyncableSettings(local()),
+      libraryColumns: 9,
+      displayProfileLayouts: { desktop: { fixed: { scrolled: true } } },
+    });
+
+    expect(await syncSettingsFile(envConfig, provider, 'silent')).toBe('pulled');
+    expect(local().libraryColumns).toBe(9);
+    expect(local().displayProfileLayouts).toEqual(layouts);
+
+    // A file without the field (every other device's) leaves it alone too.
+    noteLocalSettings(local(), 6_000);
+    setRemote(9_000, { ...toSyncableSettings(local()), libraryColumns: 3 });
+    expect(await syncSettingsFile(envConfig, provider, 'silent')).toBe('pulled');
+    expect(local().libraryColumns).toBe(3);
+    expect(local().displayProfileLayouts).toEqual(layouts);
+  });
+
+  test('a change to them alone is not a settings change to push', () => {
+    const before = noteLocalSettings(local(), 1_000);
+    setLocal({ ...local(), displayProfileLayouts: layouts });
+    const after = noteLocalSettings(local(), 2_000);
+    expect(after.hash).toBe(before.hash);
+    expect(after.changedAt).toBe(before.changedAt);
+  });
+});

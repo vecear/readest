@@ -95,6 +95,8 @@ export const FILE_SYNC_SETTINGS_EXCLUDED_PATHS = [
   // desktop ignores both, so a desktop's values must not reach a phone.
   'globalViewSettings.disableClick',
   'globalViewSettings.disableSwipe',
+  // Page layouts remembered per display profile belong to this device's screens.
+  'displayProfileLayouts',
   // Texture selections point at image files that only this device holds.
   'libraryBackgroundTextureId',
   'globalViewSettings.backgroundTextureId',

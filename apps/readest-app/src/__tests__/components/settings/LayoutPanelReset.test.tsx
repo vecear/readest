@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { render, cleanup } from '@testing-library/react';
+import { render, cleanup, fireEvent, screen } from '@testing-library/react';
 
 import { DEFAULT_BOOK_LAYOUT, DEFAULT_VIEW_CONFIG } from '@/services/constants';
 import type { ViewSettings } from '@/types/book';
@@ -33,12 +33,15 @@ vi.mock('@/store/settingsStore', () => ({
   useSettingsStore: () => ({ settings: { globalViewSettings: viewSettings } }),
 }));
 vi.mock('@/helpers/settings', () => ({ saveViewSettings: vi.fn() }));
+const rememberProfileLayout = vi.hoisted(() => vi.fn());
+vi.mock('@/helpers/displayProfile', () => ({ rememberProfileLayout }));
 
 import LayoutPanel from '@/components/settings/LayoutPanel';
 
 afterEach(() => {
   cleanup();
   resetToDefaults.mockClear();
+  rememberProfileLayout.mockClear();
 });
 
 describe('LayoutPanel reset', () => {
@@ -56,5 +59,20 @@ describe('LayoutPanel reset', () => {
     expect(resetToDefaults).toHaveBeenCalledTimes(1);
     const setters = resetToDefaults.mock.calls[0]![0] as Record<string, unknown>;
     expect(setters['columnGapPx']).toBeTypeOf('function');
+  });
+});
+
+// Readest CCL: the column count is remembered for the current display profile.
+describe('LayoutPanel display profile layouts', () => {
+  it('remembers a changed Maximum Number of Columns, not the value it opened with', () => {
+    render(<LayoutPanel bookKey='book-1' onRegisterReset={() => {}} />);
+    expect(rememberProfileLayout).not.toHaveBeenCalled();
+
+    const row = screen
+      .getByText('Maximum Number of Columns')
+      .closest('[data-setting-id="settings.layout.maxColumnCount"]') as HTMLElement;
+    fireEvent.click(row.querySelector('button[aria-label="Decrease"]')!);
+
+    expect(rememberProfileLayout).toHaveBeenCalledWith({}, 'book-1', { maxColumnCount: 1 });
   });
 });

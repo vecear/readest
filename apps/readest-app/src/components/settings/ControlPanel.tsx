@@ -34,6 +34,8 @@ import { DEFAULT_ANNOTATION_TOOLBAR_ITEMS } from '@/utils/annotationToolbar';
 import { canShareText } from '@/utils/share';
 import { useEinkRefreshSupported } from '@/hooks/useEinkRefreshSupported';
 import { optInTelemetry, optOutTelemetry } from '@/utils/telemetry';
+import { FORK_DISPLAY_PROFILES } from '@/utils/fork';
+import { rememberProfileLayout } from '@/helpers/displayProfile';
 import KeyboardShortcutsSettings from './KeyboardShortcutsSettings';
 
 const ControlPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterReset }) => {
@@ -236,6 +238,8 @@ const ControlPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterRes
 
   useEffect(() => {
     if (isScrolledMode === viewSettings.scrolled) return;
+    if (FORK_DISPLAY_PROFILES)
+      void rememberProfileLayout(envConfig, bookKey, { scrolled: isScrolledMode });
     saveViewSettings(envConfig, bookKey, 'scrolled', isScrolledMode);
     getView(bookKey)?.renderer.setAttribute('flow', isScrolledMode ? 'scrolled' : 'paginated');
     getView(bookKey)?.renderer.setAttribute(
@@ -342,6 +346,9 @@ const ControlPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterRes
   }, [swapClickArea]);
 
   useEffect(() => {
+    // Mount runs this too; only a change is the reader's choice.
+    if (FORK_DISPLAY_PROFILES && animated !== viewSettings.animated)
+      void rememberProfileLayout(envConfig, bookKey, { animated });
     saveViewSettings(envConfig, bookKey, 'animated', animated, false, false);
     // Mesh-curl eligibility depends on `animated`.
     applyTurnAttributes();

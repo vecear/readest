@@ -10,6 +10,7 @@ import { ABSServer } from './audiobookshelf';
 import type { CustomTranslator, TranslationPrompt } from './translation';
 import type { CustomTTSService } from './customTTS';
 import type { AISettings } from '@/services/ai/types';
+import type { DisplayProfileLayouts } from '@/utils/displayProfile';
 import type { CoverSearchEngine } from '@/services/metadata/coverSearch';
 import type { NotebookTab } from '@/store/notebookStore';
 import type { DictionarySettings, ImportedDictionary } from '@/services/dictionaries/types';
@@ -524,6 +525,11 @@ export interface SystemSettings {
    * synced.
    */
   forkDefaultsVersion?: number;
+  /**
+   * Readest CCL: the page layout remembered per display profile and book
+   * kind (see `utils/displayProfile.ts`). Device-local, never synced.
+   */
+  displayProfileLayouts?: DisplayProfileLayouts;
   localBooksDir: string;
   customRootDir?: string;
   /**

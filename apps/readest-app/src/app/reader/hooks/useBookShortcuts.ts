@@ -31,6 +31,8 @@ import { applyPageTurnAttributes } from './useCapturedTurn';
 import useShortcuts from '@/hooks/useShortcuts';
 import { loadShortcuts } from '@/helpers/shortcuts';
 import { matchesShortcut } from '@/utils/shortcutKeys';
+import { FORK_DISPLAY_PROFILES } from '@/utils/fork';
+import { rememberProfileLayout } from '@/helpers/displayProfile';
 import useBooksManager from './useBooksManager';
 import { getReadingRulerMoveDirection, isReadingRulerMoveKey } from '../utils/readingRuler';
 
@@ -74,6 +76,8 @@ const useBookShortcuts = ({ sideBarBookKey, bookKeys }: UseBookShortcutsProps) =
   const toggleScrollMode = () => {
     const viewSettings = getViewSettings(sideBarBookKey ?? '');
     if (viewSettings && sideBarBookKey) {
+      if (FORK_DISPLAY_PROFILES)
+        void rememberProfileLayout(envConfig, sideBarBookKey, { scrolled: !viewSettings.scrolled });
       viewSettings.scrolled = !viewSettings.scrolled;
       // Webtoon Mode requires scrolled flow; leaving scrolled exits Webtoon Mode
       // and restores the default page gap (mirror the View menu's behavior).

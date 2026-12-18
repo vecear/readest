@@ -71,3 +71,13 @@ export const FORK_UNLOCK_LOCAL_FEATURES = true;
  * `services/sync/file/settings.ts`.
  */
 export const FORK_DISABLE_READEST_ACCOUNT = true;
+
+/**
+ * Remember the page layout (scrolled, animated, spread, column count) per
+ * display profile and book kind, on this device only, and switch to the
+ * profile's layout when the screen changes: the desktop, a phone or a
+ * foldable's cover screen, and a foldable's inner screen held wide or tall
+ * each keep their own (see `utils/displayProfile.ts`). Off, the layout is the
+ * global and per-book settings, as upstream.
+ */
+export const FORK_DISPLAY_PROFILES = true;

@@ -109,6 +109,10 @@ vi.mock('@/hooks/useResponsiveSize', () => ({
 vi.mock('@/helpers/settings', () => ({
   saveViewSettings: (...args: unknown[]) => mockSaveViewSettings(...args),
 }));
+const mockRememberProfileLayout = vi.fn();
+vi.mock('@/helpers/displayProfile', () => ({
+  rememberProfileLayout: (...args: unknown[]) => mockRememberProfileLayout(...args),
+}));
 vi.mock('@/components/vocabulary/VocabularyDialog', () => ({
   setVocabularyDialogVisible: vi.fn(),
 }));
@@ -432,5 +436,59 @@ describe('ViewMenu zoom after a resize', () => {
 
     fireEvent.click(screen.getByTitle('Zoom In'));
     expect(mockView.renderer.setAttribute).toHaveBeenCalledWith('scale-factor', 197.5);
+  });
+});
+
+// Readest CCL: the page layout picked here is remembered for the current
+// display profile (FORK_DISPLAY_PROFILES), alongside the usual writes.
+describe('ViewMenu display profile layouts', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    currentViewSettings.scrolled = false;
+    currentViewSettings.scrolledDirection = 'vertical';
+    currentViewSettings.webtoonMode = false;
+    currentViewSettings.spreadMode = 'auto';
+    mockBookData.isFixedLayout = true;
+    mockBookData.bookDoc.rendition = { layout: 'pre-paginated' };
+    // The theme store mock reads as an iPhone Duo; a phone-sized window keeps
+    // it out of the book pose, where Duo book mode owns the spread.
+    vi.stubGlobal('innerWidth', 400);
+    vi.stubGlobal('innerHeight', 700);
+  });
+
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+    currentViewSettings.scrolled = false;
+    currentViewSettings.spreadMode = 'auto';
+  });
+
+  it('remembers nothing on open', () => {
+    render(<ViewMenu bookKey='book-1' />);
+    expect(mockRememberProfileLayout).not.toHaveBeenCalled();
+  });
+
+  it('remembers Single Page', () => {
+    render(<ViewMenu bookKey='book-1' />);
+    fireEvent.click(screen.getByTitle('Single Page'));
+    expect(mockRememberProfileLayout).toHaveBeenCalledWith({}, 'book-1', { spreadMode: 'none' });
+    expect(mockRememberProfileLayout).not.toHaveBeenCalledWith({}, 'book-1', {
+      scrolled: expect.anything(),
+    });
+  });
+
+  it('remembers Vertical Scrolling', () => {
+    render(<ViewMenu bookKey='book-1' />);
+    fireEvent.click(screen.getByTitle('Vertical Scrolling'));
+    expect(mockRememberProfileLayout).toHaveBeenCalledWith({}, 'book-1', { scrolled: true });
+  });
+
+  it('remembers leaving scrolled mode for a spread', () => {
+    currentViewSettings.scrolled = true;
+    currentViewSettings.spreadMode = 'none';
+    render(<ViewMenu bookKey='book-1' />);
+    fireEvent.click(screen.getByTitle('Auto Spread'));
+    expect(mockRememberProfileLayout).toHaveBeenCalledWith({}, 'book-1', { spreadMode: 'auto' });
+    expect(mockRememberProfileLayout).toHaveBeenCalledWith({}, 'book-1', { scrolled: false });
   });
 });

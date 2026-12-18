@@ -29,6 +29,7 @@ import { SystemSettings } from '@/types/settings';
 import type { DuoFoldState } from '@/utils/bridge';
 import { Insets } from '@/types/misc';
 import { RecordedScreenInsets, RecordedScreenInsetsBySize } from '@/utils/insets';
+import { registerIPhoneDuoCheck } from '@/utils/displayProfile';
 
 declare global {
   interface Window {
@@ -605,3 +606,6 @@ export const initSystemThemeListener = (appService: AppService) => {
     syncAmbientLightSubscription(themeMode);
   }
 };
+
+// Fork: display profiles stay off on iPhone Duo (FORK_DISPLAY_PROFILES).
+registerIPhoneDuoCheck(() => useThemeStore.getState().isIPhoneDuo);

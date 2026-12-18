@@ -107,6 +107,8 @@ export const BACKUP_SETTINGS_BLACKLIST = [
   'migrationVersion',
   // Personal fork: the page-turn defaults migration is per device.
   'forkDefaultsVersion',
+  // Personal fork: layouts remembered for this device's screens.
+  'displayProfileLayouts',
 ] as const;
 
 /**
