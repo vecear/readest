@@ -29,6 +29,7 @@ import { useAuth } from '@/context/AuthContext';
 import { useThemeStore } from '@/store/themeStore';
 import { useReaderStore } from '@/store/readerStore';
 import { useBookConfig, useBookData } from '@/store/bookDataStore';
+import { setRendererFlow } from '@/utils/rendererFlow';
 import { useSettingsStore } from '@/store/settingsStore';
 import { useTranslation } from '@/hooks/useTranslation';
 import { useCloudSyncStatus } from '@/hooks/useCloudSyncStatus';
@@ -221,7 +222,13 @@ const ViewMenu: React.FC<ViewMenuProps> = ({
       void rememberProfileLayout(envConfig, bookKey, { scrolled: isScrolledMode });
     viewSettings!.scrolled = isScrolledMode;
     if (!isScrolledMode && webtoonMode) setWebtoonMode(false);
-    getView(bookKey)?.renderer.setAttribute('flow', isScrolledMode ? 'scrolled' : 'paginated');
+    const flowView = getView(bookKey);
+    if (flowView)
+      setRendererFlow(
+        flowView.renderer,
+        isScrolledMode ? 'scrolled' : 'paginated',
+        !!bookData?.isFixedLayout,
+      );
     getView(bookKey)?.renderer.setAttribute(
       'max-inline-size',
       `${getCurrentRendererLayout(viewSettings!).maxInlineSize}px`,

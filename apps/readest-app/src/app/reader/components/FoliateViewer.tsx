@@ -100,6 +100,7 @@ import {
 } from '../utils/iframeEventHandlers';
 import { getCurrentRendererLayout, useDuoPose } from '@/hooks/useDuoPose';
 import { applyRendererLayout } from '@/utils/duo';
+import { setFixedLayoutFlow } from '@/utils/rendererFlow';
 import { FORK_DISPLAY_PROFILES } from '@/utils/fork';
 import { PROFILE_RESIZE_DEBOUNCE_MS } from '@/utils/displayProfile';
 import { applyProfileLayout } from '@/helpers/displayProfile';
@@ -1720,13 +1721,16 @@ const FoliateViewer: React.FC<{
         const next = applyProfileLayout(bookKey);
         if (!next) return;
         const { renderer } = view;
+        const isFixedLayout = bookDoc.rendition?.layout === 'pre-paginated';
         const flow = next.scrolled ? 'scrolled' : 'paginated';
-        if ((renderer.getAttribute('flow') ?? 'paginated') !== flow) {
+        if (isFixedLayout) {
+          setFixedLayoutFlow(renderer, flow);
+        } else if ((renderer.getAttribute('flow') ?? 'paginated') !== flow) {
           renderer.setAttribute('flow', flow);
         }
         renderer.toggleAttribute('animated', !!next.animated && !next.isEink);
         applyRendererLayout(renderer, getCurrentRendererLayout(next), bookDoc.rendition);
-        applyPageTurnAttributes(view, next, bookDoc.rendition?.layout === 'pre-paginated');
+        applyPageTurnAttributes(view, next, isFixedLayout);
       }, PROFILE_RESIZE_DEBOUNCE_MS);
     };
     window.addEventListener('resize', handleResize);

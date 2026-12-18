@@ -6,6 +6,7 @@ import { useEnv } from '@/context/EnvContext';
 import { useReaderStore } from '@/store/readerStore';
 import { useTranslation } from '@/hooks/useTranslation';
 import { useBookDataStore } from '@/store/bookDataStore';
+import { setRendererFlow } from '@/utils/rendererFlow';
 import { useSettingsStore } from '@/store/settingsStore';
 import { useResetViewSettings } from '@/hooks/useResetSettings';
 import { useEinkMode } from '@/hooks/useEinkMode';
@@ -241,7 +242,13 @@ const ControlPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterRes
     if (FORK_DISPLAY_PROFILES)
       void rememberProfileLayout(envConfig, bookKey, { scrolled: isScrolledMode });
     saveViewSettings(envConfig, bookKey, 'scrolled', isScrolledMode);
-    getView(bookKey)?.renderer.setAttribute('flow', isScrolledMode ? 'scrolled' : 'paginated');
+    const flowView = getView(bookKey);
+    if (flowView)
+      setRendererFlow(
+        flowView.renderer,
+        isScrolledMode ? 'scrolled' : 'paginated',
+        !!bookData?.isFixedLayout,
+      );
     getView(bookKey)?.renderer.setAttribute(
       'max-inline-size',
       `${getMaxInlineSize(viewSettings)}px`,

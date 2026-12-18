@@ -16,6 +16,7 @@ const mockView = {
   book: { dir: undefined as string | undefined },
   renderer: {
     setAttribute: vi.fn(),
+    getAttribute: vi.fn(() => null),
     setStyles: undefined,
   },
 };

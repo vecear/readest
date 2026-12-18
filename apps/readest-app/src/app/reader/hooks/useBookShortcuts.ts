@@ -5,6 +5,7 @@ import { isTauriAppPlatform } from '@/services/environment';
 import { useSidebarStore } from '@/store/sidebarStore';
 import { useSettingsStore } from '@/store/settingsStore';
 import { useBookDataStore } from '@/store/bookDataStore';
+import { setRendererFlow } from '@/utils/rendererFlow';
 import { tauriHandleClose, tauriHandleToggleFullScreen, tauriQuitApp } from '@/utils/window';
 import { eventDispatcher } from '@/utils/event';
 import { useEnv } from '@/context/EnvContext';
@@ -88,7 +89,8 @@ const useBookShortcuts = ({ sideBarBookKey, bookKeys }: UseBookShortcutsProps) =
       setViewSettings(sideBarBookKey, viewSettings!);
       const flowMode = viewSettings.scrolled ? 'scrolled' : 'paginated';
       const view = getView(sideBarBookKey);
-      view?.renderer.setAttribute('flow', flowMode);
+      if (view)
+        setRendererFlow(view.renderer, flowMode, !!getBookData(sideBarBookKey)?.isFixedLayout);
       // Recompute no-swipe as ViewMenu does: a captured paginated turn's
       // no-swipe would otherwise block single-section boundary swipes.
       if (view)

@@ -22,6 +22,12 @@ const mockView = {
   renderer: {
     scrolled: false,
     setAttribute: vi.fn(),
+    // Reads back the last value set, as an element would.
+    getAttribute: vi.fn((name: string): string | null => {
+      const calls: unknown[][] = mockView.renderer.setAttribute.mock.calls;
+      const last = calls.filter((call) => call[0] === name).at(-1);
+      return last ? String(last[1]) : null;
+    }),
   },
   history: {
     back: vi.fn(),
