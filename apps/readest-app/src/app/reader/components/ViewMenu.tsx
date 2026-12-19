@@ -43,7 +43,17 @@ import { nextThemeMode } from '@/utils/ambientLight';
 import { saveViewSettings } from '@/helpers/settings';
 import { canToggleFullScreen, toggleFullScreen } from '@/utils/window';
 import { setCoverSpread } from '@/utils/spread';
-import { FORK_DISABLE_READEST_ACCOUNT, FORK_DISPLAY_PROFILES } from '@/utils/fork';
+import {
+  FORK_DISABLE_READEST_ACCOUNT,
+  FORK_DISPLAY_PROFILES,
+  FORK_WRITING_MODE_TOGGLE,
+} from '@/utils/fork';
+import {
+  applyWritingMode,
+  getToggledWritingMode,
+  isVerticalText,
+  mightBeVerticalBook,
+} from '@/app/reader/utils/writingMode';
 import { rememberProfileLayout } from '@/helpers/displayProfile';
 import MenuItem from '@/components/MenuItem';
 import Menu from '@/components/Menu';
@@ -541,6 +551,18 @@ const ViewMenu: React.FC<ViewMenuProps> = ({
           onClick={toggleScrolledMode}
         />
       )}
+
+      {FORK_WRITING_MODE_TOGGLE &&
+        !bookData.isFixedLayout &&
+        mightBeVerticalBook(bookData.bookDoc?.metadata?.language) && (
+          <MenuItem
+            label={_('Vertical Text')}
+            Icon={isVerticalText(viewSettings) ? MdCheck : undefined}
+            onClick={() =>
+              applyWritingMode(envConfig, bookKey, getToggledWritingMode(viewSettings))
+            }
+          />
+        )}
 
       <MenuItem
         label={_('Auto Scroll')}

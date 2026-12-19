@@ -22,6 +22,8 @@ import {
 import { hasVerticalPanning } from './usePagination';
 import { getInitializedAppService } from '@/services/environment';
 import { isSwipeTurnDisabled } from '@/app/reader/utils/pageTurnGestures';
+import { scrollVerticalTextByWheel } from '@/app/reader/utils/verticalScrollWheel';
+import { FORK_VERTICAL_SCROLL_WHEEL } from '@/utils/fork';
 
 const WHEEL_PINCH_SETTLE_MS = 120;
 // WKWebView sends a trackpad pinch as ctrl+wheel with deltaY = -100 times the
@@ -112,6 +114,12 @@ export const useMouseEvent = (
             } else {
               eventDispatcher.dispatch('zoom-in', { bookKey, factor: Math.abs(deltaY) / 100 });
             }
+          } else if (
+            FORK_VERTICAL_SCROLL_WHEEL &&
+            scrollVerticalTextByWheel(getView(bookKey), msg.data)
+          ) {
+            // Fork: a vertical wheel scrolls vertical text sideways (FORK_VERTICAL_SCROLL_WHEEL).
+            return;
           } else if (msg.data.nativeScrollY) {
             // The page scrolls within itself (fit-width or zoomed PDF): this
             // gesture belongs to the scroll, and only a fresh one at the edge

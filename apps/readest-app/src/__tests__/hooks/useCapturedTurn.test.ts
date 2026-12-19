@@ -295,3 +295,48 @@ describe('applyPageTurnAttributes', () => {
     }
   });
 });
+
+// Readest CCL (FORK_VERTICAL_LAYERED_TURN): a long vertical chapter swaps
+// pages instantly under the default push; it slides through the View
+// Transition snapshot instead, which is measured to animate without the freeze.
+describe('applyPageTurnAttributes vertical layered turn', () => {
+  const vertical = (overrides: Partial<ViewSettings> = {}) =>
+    ({ ...settings('push'), vertical: true, writingMode: 'auto', ...overrides }) as ViewSettings;
+
+  it('slides vertical reflowable pages under the default push', () => {
+    stubEngine({ startViewTransition: true, nestedGroups: true });
+    const { view, renderer } = makeView();
+    applyPageTurnAttributes(view, vertical(), false, true);
+    expect(renderer.getAttribute('turn-style')).toBe('slide');
+    expect(renderer.hasAttribute('captured-turn-style')).toBe(false);
+  });
+
+  it.each([
+    ['horizontal text', vertical({ vertical: false }), false],
+    ['forced horizontal text', vertical({ writingMode: 'horizontal-tb' }), false],
+    ['scrolled mode', vertical({ scrolled: true }), false],
+    ['fixed layout', vertical(), true],
+  ])('keeps push for %s', (_label, viewSettings, isFixedLayout) => {
+    stubEngine({ startViewTransition: true, nestedGroups: true });
+    const { view, renderer } = makeView();
+    applyPageTurnAttributes(view, viewSettings, isFixedLayout, false);
+    expect(renderer.getAttribute('turn-style')).not.toBe('slide');
+  });
+
+  it('keeps push on engines without full View Transitions support', () => {
+    stubEngine({ startViewTransition: true, nestedGroups: false });
+    const { view, renderer } = makeView();
+    applyPageTurnAttributes(view, vertical(), false, false);
+    expect(renderer.hasAttribute('turn-style')).toBe(false);
+  });
+
+  it("keeps the reader's own style when it is not push", () => {
+    vi.stubEnv('NEXT_PUBLIC_APP_PLATFORM', 'tauri');
+    stubEngine({ startViewTransition: true, nestedGroups: true });
+    const { view, renderer } = makeView();
+    applyPageTurnAttributes(view, vertical({ pageTurnStyle: 'slide' }), false, true);
+    // Mobile keeps a chosen slide on the capture pipeline, as upstream.
+    expect(renderer.getAttribute('captured-turn-style')).toBe('slide');
+    expect(renderer.hasAttribute('turn-style')).toBe(false);
+  });
+});

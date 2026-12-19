@@ -253,3 +253,37 @@ describe('useMouseEvent wheel handling', () => {
     expect(handler).not.toHaveBeenCalled();
   });
 });
+
+// Readest CCL (FORK_VERTICAL_SCROLL_WHEEL): vertical text in scrolled mode
+// scrolls sideways, so a vertical wheel drives that scroll instead of nothing.
+describe('useMouseEvent vertical text scrolled wheel', () => {
+  afterEach(() => {
+    cleanup();
+    vi.resetAllMocks();
+  });
+
+  const mount = (scrollProp: 'scrollLeft' | 'scrollTop') => {
+    const renderer = { scrolled: true, scrollProp, size: 600, containerPosition: -1000 };
+    zoom.getView.mockReturnValue({ renderer, next: vi.fn(), prev: vi.fn() });
+    const handler = vi.fn();
+    function Wrapper() {
+      useMouseEvent('book-1', handler);
+      return null;
+    }
+    render(<Wrapper />);
+    return { renderer, handler };
+  };
+
+  test('scrolls a vertical book forward on wheel down', () => {
+    const { renderer, handler } = mount('scrollLeft');
+    dispatchWheelMessage('book-1', 100);
+    expect(renderer.containerPosition).toBe(-1100);
+    expect(handler).not.toHaveBeenCalled();
+  });
+
+  test('leaves a horizontal book to native scrolling', () => {
+    const { renderer } = mount('scrollTop');
+    dispatchWheelMessage('book-1', 100);
+    expect(renderer.containerPosition).toBe(-1000);
+  });
+});

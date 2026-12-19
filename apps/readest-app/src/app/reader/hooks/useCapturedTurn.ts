@@ -39,6 +39,8 @@ import {
 import { setFixedLayoutZoom } from './usePagination';
 import { hasReaderOverlay, subscribeReaderOverlays } from '../utils/readerOverlay';
 import { eventDispatcher } from '@/utils/event';
+import { FORK_VERTICAL_LAYERED_TURN } from '@/utils/fork';
+import { isVerticalText } from '../utils/writingMode';
 import type { NativeTouchEventType } from '@/types/system';
 
 // Once the native snapshot fails (older webview, capture bug), stop trying
@@ -122,11 +124,21 @@ export const applyPageTurnAttributes = (
   const captured = animated
     ? getCapturedTurnStyle(viewSettings, isFixedLayout, prepareNativeSlide)
     : null;
-  const style = !animated
+  const chosenStyle = !animated
     ? null
     : viewSettings.pageTurnStyle === 'flip'
       ? 'curl'
       : viewSettings.pageTurnStyle;
+  // Fork: vertical text slides under push instead of swapping instantly
+  // (FORK_VERTICAL_LAYERED_TURN).
+  const style =
+    FORK_VERTICAL_LAYERED_TURN &&
+    chosenStyle === 'push' &&
+    !isFixedLayout &&
+    !viewSettings.scrolled &&
+    isVerticalText(viewSettings)
+      ? 'slide'
+      : chosenStyle;
   if (style && style !== 'push' && !captured && detectViewTransitionGroup()) {
     view.renderer.setAttribute('turn-style', style);
   } else {

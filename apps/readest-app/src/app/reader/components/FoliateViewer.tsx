@@ -101,7 +101,7 @@ import {
 import { getCurrentRendererLayout, useDuoPose } from '@/hooks/useDuoPose';
 import { applyRendererLayout } from '@/utils/duo';
 import { setFixedLayoutFlow } from '@/utils/rendererFlow';
-import { FORK_DISPLAY_PROFILES } from '@/utils/fork';
+import { FORK_DISPLAY_PROFILES, FORK_VERTICAL_LAYERED_TURN } from '@/utils/fork';
 import { PROFILE_RESIZE_DEBOUNCE_MS } from '@/utils/displayProfile';
 import { applyProfileLayout } from '@/helpers/displayProfile';
 import { getLockedPanX } from '../utils/lockedPan';
@@ -713,6 +713,10 @@ const FoliateViewer: React.FC<{
         viewSettings.vertical = newVertical;
         viewSettings.rtl = newRtl;
         setViewSettings(bookKey, { ...viewSettings });
+        // Fork: the turn style follows the text's axis (FORK_VERTICAL_LAYERED_TURN).
+        if (FORK_VERTICAL_LAYERED_TURN && viewRef.current) {
+          applyPageTurnAttributes(viewRef.current, viewSettings, !!bookData?.isFixedLayout);
+        }
       }
 
       if (!bookData?.isFixedLayout) {

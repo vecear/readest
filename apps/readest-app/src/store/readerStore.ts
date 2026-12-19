@@ -45,6 +45,34 @@ import {
   readDisplayProfile,
   setAppliedProfileLayout,
 } from '@/utils/displayProfile';
+import { FORK_KEEP_POSITION_ON_RECREATE } from '@/utils/fork';
+import * as CFI from 'foliate-js/epubcfi.js';
+
+// Fork (FORK_KEEP_POSITION_ON_RECREATE): the position each view was last
+// rebuilt at. A rebuild lands on the page holding it, which starts a little
+// earlier in the new layout; while that page still holds it, a further rebuild
+// (switching writing modes back and forth) reopens at it again instead of
+// creeping back a page each time.
+const recreateAnchors = new Map<string, string>();
+const keepRecreateAnchor = (key: string, location: string | undefined) => {
+  const anchor = recreateAnchors.get(key);
+  let kept = location;
+  if (anchor && location) {
+    try {
+      const start = CFI.collapse(anchor);
+      if (
+        CFI.compare(start, CFI.collapse(location)) >= 0 &&
+        CFI.compare(start, CFI.collapse(location, true)) <= 0
+      ) {
+        kept = anchor;
+      }
+    } catch {
+      // An unparsable position is simply not kept.
+    }
+  }
+  if (kept) recreateAnchors.set(key, kept);
+  return kept;
+};
 
 interface ViewState {
   /* Unique key for each book view */
@@ -128,6 +156,7 @@ interface ReaderStore {
     key: string,
     isPrimary?: boolean,
     reload?: boolean,
+    location?: string,
   ) => Promise<void>;
   clearViewState: (key: string) => void;
   getViewState: (key: string) => ViewState | null;
@@ -250,6 +279,7 @@ export const useReaderStore = create<ReaderStore>((set, get) => ({
     key: string,
     isPrimary = true,
     reload = false,
+    location?: string,
   ) => {
     const booksData = useBookDataStore.getState().booksData;
     const bookData = booksData[id];
@@ -380,6 +410,8 @@ export const useReaderStore = create<ReaderStore>((set, get) => ({
           }
         }
       }
+      // Fork: a rebuilt viewer reopens where the reader is (FORK_KEEP_POSITION_ON_RECREATE).
+      if (location) config.location = location;
       // Filter out invalid booknotes
       config.booknotes = config.booknotes?.filter((booknote) => booknote.cfi) ?? [];
       // Load cached book navigation (TOC + section fragments) or compute and persist.
@@ -657,6 +689,12 @@ export const useReaderStore = create<ReaderStore>((set, get) => ({
     // transform chain twice. A twice-transformed stylesheet lost all its
     // font-family declarations, and the book fell back to the app font
     // (readest#5277).
-    void get().initViewState(envConfig, id, key, true, true);
+    // Fork: the position on screen, which the disk copy can lag behind
+    // (FORK_KEEP_POSITION_ON_RECREATE). A deep-link preview keeps the saved one.
+    const location =
+      FORK_KEEP_POSITION_ON_RECREATE && !get().viewStates[key]?.previewMode
+        ? keepRecreateAnchor(key, useBookDataStore.getState().booksData[id]?.config?.location)
+        : undefined;
+    void get().initViewState(envConfig, id, key, true, true, location);
   },
 }));

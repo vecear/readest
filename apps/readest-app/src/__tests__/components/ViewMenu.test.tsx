@@ -124,8 +124,18 @@ vi.mock('@/services/constants', () => ({
   MAX_CONTRAST: 200,
   MIN_CONTRAST: 50,
   CONTRAST_STEP: 10,
+  MIGHT_BE_RTL_LANGS: ['zh', 'ja', 'ko'],
 }));
 vi.mock('@/utils/style', () => ({ getStyles: vi.fn() }));
+const mockApplyWritingMode = vi.fn().mockResolvedValue(undefined);
+vi.mock('@/app/reader/utils/writingMode', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/app/reader/utils/writingMode')>()),
+  applyWritingMode: (...args: unknown[]) => mockApplyWritingMode(...args),
+}));
+vi.mock('@/utils/misc', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/utils/misc')>()),
+  isCJKEnv: () => false,
+}));
 vi.mock('@/utils/nav', () => ({ navigateToLogin: vi.fn() }));
 vi.mock('@/app/reader/hooks/useCapturedTurn', () => ({ applyPageTurnAttributes: vi.fn() }));
 vi.mock('@/utils/config', () => ({ getMaxInlineSize: () => 720 }));
@@ -491,5 +501,63 @@ describe('ViewMenu display profile layouts', () => {
     fireEvent.click(screen.getByTitle('Auto Spread'));
     expect(mockRememberProfileLayout).toHaveBeenCalledWith({}, 'book-1', { spreadMode: 'auto' });
     expect(mockRememberProfileLayout).toHaveBeenCalledWith({}, 'book-1', { scrolled: false });
+  });
+});
+
+// Readest CCL (FORK_WRITING_MODE_TOGGLE): one tap between vertical and
+// horizontal text, for the reflowable books the Layout panel offers Writing
+// Mode for, through the same applyWritingMode the panel uses.
+describe('ViewMenu vertical text toggle', () => {
+  const bookDoc = mockBookData.bookDoc as typeof mockBookData.bookDoc & {
+    metadata?: { language: string };
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockBookData.isFixedLayout = false;
+    mockBookData.book.format = 'EPUB';
+    bookDoc.rendition = { layout: 'reflowable' };
+    bookDoc.metadata = { language: 'zh-TW' };
+    currentViewSettings.writingMode = 'auto';
+    currentViewSettings.vertical = true;
+  });
+
+  afterEach(() => {
+    cleanup();
+    mockBookData.isFixedLayout = true;
+    mockBookData.book.format = 'PDF';
+    bookDoc.rendition = { layout: 'pre-paginated' };
+    delete bookDoc.metadata;
+    currentViewSettings.vertical = false;
+  });
+
+  it('shows vertical text as checked and switches it to horizontal', () => {
+    render(<ViewMenu bookKey='book-1' />);
+    const item = screen.getByRole('menuitem', { name: /Vertical Text/ });
+    expect(item.querySelector('svg')).toBeTruthy();
+    fireEvent.click(item);
+    expect(mockApplyWritingMode).toHaveBeenCalledWith({}, 'book-1', 'horizontal-tb');
+  });
+
+  it('switches horizontal text to vertical', () => {
+    currentViewSettings.vertical = false;
+    render(<ViewMenu bookKey='book-1' />);
+    const item = screen.getByRole('menuitem', { name: /Vertical Text/ });
+    expect(item.querySelector('svg')).toBeNull();
+    fireEvent.click(item);
+    expect(mockApplyWritingMode).toHaveBeenCalledWith({}, 'book-1', 'vertical-rl');
+  });
+
+  it('is not offered for fixed-layout books', () => {
+    mockBookData.isFixedLayout = true;
+    mockBookData.book.format = 'PDF';
+    render(<ViewMenu bookKey='book-1' />);
+    expect(screen.queryByText('Vertical Text')).toBeNull();
+  });
+
+  it('is not offered for a book in a horizontal-only language', () => {
+    bookDoc.metadata = { language: 'en' };
+    render(<ViewMenu bookKey='book-1' />);
+    expect(screen.queryByText('Vertical Text')).toBeNull();
   });
 });

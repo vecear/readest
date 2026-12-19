@@ -24,7 +24,8 @@ import {
   SettingsSelect,
   SettingsSwitchRow,
 } from './primitives';
-import { FORK_DISPLAY_PROFILES } from '@/utils/fork';
+import { FORK_DISPLAY_PROFILES, FORK_WRITING_MODE_TOGGLE } from '@/utils/fork';
+import { applyWritingMode } from '@/app/reader/utils/writingMode';
 import { rememberProfileLayout } from '@/helpers/displayProfile';
 import NumberInput from './NumberInput';
 import ColorInput from './theme/ColorInput';
@@ -349,6 +350,11 @@ const LayoutPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterRese
 
   useEffect(() => {
     if (writingMode === viewSettings.writingMode) return;
+    // Fork: every change rebuilds the viewer, at the same position (FORK_WRITING_MODE_TOGGLE).
+    if (FORK_WRITING_MODE_TOGGLE) {
+      void applyWritingMode(envConfig, bookKey, writingMode);
+      return;
+    }
     // global settings are not supported for writing mode
     const prevWritingMode = viewSettings.writingMode;
     if (writingMode.includes('vertical')) {

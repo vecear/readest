@@ -81,3 +81,44 @@ export const FORK_DISABLE_READEST_ACCOUNT = true;
  * global and per-book settings, as upstream.
  */
 export const FORK_DISPLAY_PROFILES = true;
+
+/**
+ * Make switching a reflowable book between vertical and horizontal text
+ * reliable, and one tap away. Any writing mode change rebuilds the viewer
+ * (upstream rebuilt only around the right-to-left modes, so Default <->
+ * Horizontal on a vertical book left the old axis in place: one page, clipped
+ * text, skipped chapters). The View menu gains a Vertical Text toggle for
+ * reflowable books in the languages the Layout panel offers Writing Mode for;
+ * both entry points go through `applyWritingMode`. Off, upstream behavior.
+ */
+export const FORK_WRITING_MODE_TOGGLE = true;
+
+/**
+ * Rebuilding the viewer (writing mode, page order, language, proofreading
+ * rules, ...) reopens at the position on screen, not at the last one written
+ * to disk, which could be up to a page turn and a debounce behind or already
+ * overwritten by the rebuild's own relayout. Off, upstream behavior.
+ */
+export const FORK_KEEP_POSITION_ON_RECREATE = true;
+
+/**
+ * Vertical text in scrolled mode scrolls sideways, so an ordinary mouse wheel
+ * did nothing. Turn a mostly-vertical wheel into the sideways scroll: down
+ * reads forward, as it does in a horizontal book. Off, upstream behavior.
+ */
+export const FORK_VERTICAL_SCROLL_WHEEL = true;
+
+/**
+ * Animate page turns of vertical text. With the default Push style the
+ * paginator swaps a long vertical chapter's pages instantly (it avoids
+ * compositing one huge layer, which froze Android for about a second), so
+ * vertical reflowable pages in paginated mode slide through the View
+ * Transition snapshot instead, which never composites the chapter. Measured on
+ * a 4x CPU-throttled phone emulation (Edge, web build): a ~410ms slide, worst
+ * frame 283ms against the 1016ms freeze measured before, swipes 5/5, 20 turns
+ * in a row on the same pages; each turn costs a 50-100ms long task that the
+ * instant swap did not. Not yet measured on a device. A layered style the reader
+ * picked, horizontal text, scrolled mode and fixed layouts are untouched; so
+ * are engines without full View Transitions support. Off, upstream behavior.
+ */
+export const FORK_VERTICAL_LAYERED_TURN = true;

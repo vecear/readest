@@ -91,6 +91,7 @@ vi.mock('@/services/constants', () => ({
   MAX_CONTRAST: 200,
   MIN_CONTRAST: 50,
   CONTRAST_STEP: 10,
+  MIGHT_BE_RTL_LANGS: ['zh', 'ja', 'ko'],
 }));
 vi.mock('@/utils/style', () => ({ getStyles: vi.fn() }));
 vi.mock('@/utils/nav', () => ({ navigateToLogin: (...a: unknown[]) => mockNavigateToLogin(...a) }));
