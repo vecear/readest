@@ -35,31 +35,33 @@ export interface ExportAnnotatedPdfParams {
   rasterize?: RasterizeText;
 }
 
-/** Runs the export with progress and result toasts; resolves to whether it saved. */
-export const exportAnnotatedPdf = async ({
-  appService,
-  book,
-  file,
-  booknotes,
-  _,
-  rasterize,
-}: ExportAnnotatedPdfParams): Promise<boolean> => {
+const toastExporting = (_: Translate) => toast('info', _('Exporting annotated PDF…'), 60000);
+
+/** `onWritten` is called once the copy is made, before the platform saves it. */
+const runExport = async (
+  { appService, book, file, booknotes, _, rasterize }: ExportAnnotatedPdfParams,
+  onWritten: () => void,
+): Promise<boolean> => {
   if (!hasPdfAnnotations(booknotes)) {
     toast('info', _('No annotations to export'), 2000);
     return false;
   }
-  toast('info', _('Exporting annotated PDF…'), 60000);
+  toastExporting(_);
   try {
     const source = file ?? (await appService.loadBookContent(book)).file;
     const pdf = new Uint8Array(await source.arrayBuffer());
     const { writeAnnotatedPdf } = await import('./writer');
     const draw = rasterize ?? (await import('./rasterize')).createCanvasRasterizer();
     const { bytes } = await writeAnnotatedPdf(pdf, booknotes, { rasterize: draw });
-    const buffer = bytes.buffer.slice(
-      bytes.byteOffset,
-      bytes.byteOffset + bytes.byteLength,
+    // The whole buffer goes over as it is: a copy would double a large book.
+    const whole = bytes.byteOffset === 0 && bytes.byteLength === bytes.buffer.byteLength;
+    const buffer = (
+      whole
+        ? bytes.buffer
+        : bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength)
     ) as ArrayBuffer;
     const filename = annotatedPdfFilename(book);
+    onWritten();
     const saved = await appService.saveFile(filename, buffer, {
       mimeType: 'application/pdf',
     });
@@ -76,5 +78,32 @@ export const exportAnnotatedPdf = async ({
       4000,
     );
     return false;
+  }
+};
+
+/** The export now making its copy, if any. */
+let current: symbol | null = null;
+
+/**
+ * Runs the export with progress and result toasts; resolves to whether it saved.
+ * One copy is made at a time, since that holds the whole PDF in memory: a call
+ * made meanwhile shows the progress toast again and resolves to false. Saving is
+ * not covered, so a save dialog that never settles can't block later exports.
+ */
+export const exportAnnotatedPdf = async (params: ExportAnnotatedPdfParams): Promise<boolean> => {
+  if (current) {
+    toastExporting(params._);
+    return false;
+  }
+  const own = Symbol('export');
+  current = own;
+  // Only its own hold: by the time this one is saved, a newer one may run.
+  const release = () => {
+    if (current === own) current = null;
+  };
+  try {
+    return await runExport(params, release);
+  } finally {
+    release();
   }
 };
