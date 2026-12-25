@@ -91,6 +91,45 @@ describe('createAppLocalStore — library hydration (data-loss guard)', () => {
     expect(savedLibrary!.find((b) => b.hash === 'a')!.title).toBe('New Title');
   });
 
+  test('updateBookMetadata keeps the progress saved while the sync was running', async () => {
+    // The engine captured `a` at the start of the run; the user has read on since.
+    useLibraryStore
+      .getState()
+      .setLibrary([makeBook('a', { progress: [42, 100], updatedAt: 50 }), makeBook('b')]);
+
+    await makeStore().updateBookMetadata(makeBook('a', { progress: [1, 100], updatedAt: 9 }));
+
+    const row = { progress: [42, 100], updatedAt: 50 };
+    expect(savedLibrary!.find((b) => b.hash === 'a')).toMatchObject(row);
+    expect(useLibraryStore.getState().library.find((b) => b.hash === 'a')).toMatchObject(row);
+  });
+
+  test('updateBookMetadata applies newer remote metadata to an untouched row', async () => {
+    useLibraryStore.getState().setLibrary([makeBook('a'), makeBook('b')]);
+
+    await makeStore().updateBookMetadata(makeBook('a', { title: 'New Title', updatedAt: 9 }));
+
+    expect(savedLibrary!.find((b) => b.hash === 'a')).toMatchObject({
+      title: 'New Title',
+      updatedAt: 9,
+    });
+  });
+
+  test('updateBookMetadata writes the cover fields and syncedAt onto a newer live row', async () => {
+    useLibraryStore
+      .getState()
+      .setLibrary([makeBook('a', { updatedAt: 50, coverImageUrl: 'blob:old' }), makeBook('b')]);
+    const before = Date.now();
+
+    await makeStore().updateBookMetadata(makeBook('a', { coverDownloadedAt: 800 }));
+
+    const row = savedLibrary!.find((b) => b.hash === 'a')!;
+    expect(row.updatedAt).toBe(50);
+    expect(row.coverImageUrl).toBe('blob:cover');
+    expect(row.coverDownloadedAt).toBe(800);
+    expect(row.syncedAt).toBeGreaterThanOrEqual(before);
+  });
+
   test('addBookToLibrary merges against an already-loaded store without reloading', async () => {
     useLibraryStore.getState().setLibrary([makeBook('a'), makeBook('b')]);
     await makeStore().addBookToLibrary(makeBook('c'));

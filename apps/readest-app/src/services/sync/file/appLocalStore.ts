@@ -4,6 +4,8 @@ import { SystemSettings } from '@/types/settings';
 import { EnvConfigType } from '@/services/environment';
 import { useLibraryStore } from '@/store/libraryStore';
 import { getCoverFilename, getLocalBookFilename } from '@/utils/book';
+import { FORK_FILE_SYNC_MERGE_BEFORE_WRITE } from '@/utils/fork';
+import { rebaseOnLiveRow } from './liveRow';
 import { LocalStore } from './localStore';
 
 /**
@@ -196,7 +198,9 @@ export const createAppLocalStore = ({
     }
     // updateBook persists via saveLibraryBooks and refreshes the store, so the
     // new title / author / cover show up without a reload.
-    await useLibraryStore.getState().updateBook(envConfig, book);
+    const live = useLibraryStore.getState().library.find((b) => b.hash === book.hash);
+    const row = FORK_FILE_SYNC_MERGE_BEFORE_WRITE && live ? rebaseOnLiveRow(live, book) : book;
+    await useLibraryStore.getState().updateBook(envConfig, row);
   },
 
   markBooksUploaded: async (hashes, uploadedAt) => {
