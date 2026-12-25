@@ -81,3 +81,28 @@ export const FORK_DISABLE_READEST_ACCOUNT = true;
  * global and per-book settings, as upstream.
  */
 export const FORK_DISPLAY_PROFILES = true;
+
+/**
+ * Merge before a file sync writes a book's config or library row, so one
+ * device's push (or a library sync finishing late) cannot overwrite notes or
+ * progress it has not seen.
+ * This fork syncs notes, PDF text boxes included, only through the user's own
+ * file sync backends, where every config write replaces the whole file:
+ *
+ * - The open book reads the remote config before each push and folds in the
+ *   notes this device lacks, notes only. A backend it cannot read is not pushed
+ *   to until it can (`app/reader/hooks/pushMergeNotes.ts`).
+ * - A library sync loads the local config after the remote read, not before,
+ *   so a note saved during the request survives the merged write
+ *   (`services/sync/file/freshPull.ts`).
+ * - A library sync applies its row updates to the row the library holds now,
+ *   not to the copy it took when it started (`services/sync/file/liveRow.ts`).
+ *   Progress, a rename or a delete made meanwhile survives, but only one made
+ *   in the window running the sync (on Android, the only one): a desktop reader
+ *   window keeps a library store of its own, which this does not see.
+ *
+ * Off, the reader pushes blind between pulls, and the library sync merges into
+ * the config it loaded before the request and writes back whole rows from its
+ * starting copy, as upstream.
+ */
+export const FORK_FILE_SYNC_MERGE_BEFORE_WRITE = true;

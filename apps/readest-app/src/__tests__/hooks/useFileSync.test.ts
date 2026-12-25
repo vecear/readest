@@ -28,6 +28,13 @@ const readBookConfig = vi.fn(async (_book: Book): Promise<RemoteBookConfig | nul
 const pushBookFile = vi.fn(async (_book: Book) => ({ uploaded: true }));
 const pushBookCover = vi.fn(async (_book: Book) => ({ uploaded: true }));
 
+// Covers the official behavior, where a push goes ahead whether or not the
+// remote can be read; the fork's is in useFileSync-pushMerge.test.tsx.
+vi.mock('@/utils/fork', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/utils/fork')>()),
+  FORK_FILE_SYNC_MERGE_BEFORE_WRITE: false,
+}));
+
 vi.mock('@/services/sync/file/engine', () => ({
   FileSyncEngine: vi.fn(function (this: Record<string, unknown>) {
     this['pushBookConfig'] = pushBookConfig;
