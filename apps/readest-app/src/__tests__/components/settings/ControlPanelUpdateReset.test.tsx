@@ -1,11 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import type { ViewSettings } from '@/types/book';
 import type { SystemSettings } from '@/types/settings';
 import type { FileSystem } from '@/types/system';
 import { DEFAULT_SYSTEM_SETTINGS } from '@/services/constants';
 import { getDefaultViewSettings } from '@/services/settingsService';
 import { useSettingsStore } from '@/store/settingsStore';
 import ControlPanel from '@/components/settings/ControlPanel';
+import { rememberProfileLayout } from '@/helpers/displayProfile';
 
 const storageKey = 'control-panel-update-reset';
 const defaultViewSettings = getDefaultViewSettings({
@@ -32,10 +34,10 @@ vi.mock('@/hooks/useTranslation', () => ({
 }));
 
 const readerState = {
-  bookKeys: [],
+  bookKeys: [] as string[],
   getView: () => null,
   getViews: () => [],
-  getViewSettings: () => undefined,
+  getViewSettings: (): ViewSettings | undefined => undefined,
   getViewState: () => undefined,
   setViewSettings: vi.fn(),
   recreateViewer: vi.fn(),
@@ -64,7 +66,7 @@ vi.mock('@/utils/share', () => ({ canShareText: () => true }));
 vi.mock('@/helpers/displayProfile', () => ({ rememberProfileLayout: vi.fn() }));
 vi.mock('@/utils/telemetry', () => ({ optInTelemetry: vi.fn(), optOutTelemetry: vi.fn() }));
 vi.mock('@/components/settings/PageTurnerSettings', () => ({ default: () => null }));
-vi.mock('@/utils/style', () => ({ getStyles: () => '' }));
+vi.mock('@/utils/style', () => ({ getStyles: () => '', applyTranslationStyle: vi.fn() }));
 vi.mock('@/hooks/useDuoPose', () => ({
   getCurrentRendererLayout: () => ({ spreadMode: 'auto' }),
 }));
@@ -211,5 +213,65 @@ describe('Animation style options', () => {
     render(<ControlPanel bookKey='' onRegisterReset={() => {}} />);
     expect(styleValues()).toEqual(['push', 'slide', 'curl']);
     expect(styleSelect().value).toBe('curl');
+  });
+});
+
+// Readest CCL: a display profile can turn the animation off in an open book's
+// view settings alone; opening the panel must not make that the global value.
+describe('Paging Animation and the global settings', () => {
+  const globalAnimated = () => useSettingsStore.getState().settings.globalViewSettings.animated;
+  const openPanel = async (bookAnimated: boolean, globalValue = true) => {
+    const registerReset = vi.fn<(reset: () => void) => void>();
+    const viewSettings = { ...defaultViewSettings, animated: bookAnimated };
+    vi.spyOn(readerState, 'getViewSettings').mockReturnValue(viewSettings);
+    readerState.bookKeys = ['book-1'];
+    const { settings } = useSettingsStore.getState();
+    useSettingsStore.setState({
+      settings: {
+        ...settings,
+        globalViewSettings: { ...settings.globalViewSettings, animated: globalValue },
+      },
+    });
+    await act(async () => {
+      render(<ControlPanel bookKey='book-1' onRegisterReset={registerReset} />);
+    });
+    return () => act(async () => registerReset.mock.calls[0]![0]());
+  };
+
+  afterEach(() => {
+    readerState.bookKeys = [];
+    vi.restoreAllMocks();
+  });
+
+  it('keeps the global value when the panel opens on a book that differs', async () => {
+    await openPanel(false);
+    expect(globalAnimated()).toBe(true);
+  });
+
+  it('saves the global value when the reader toggles it', async () => {
+    await openPanel(true);
+    await act(async () => {
+      fireEvent.click(screen.getByRole('checkbox', { name: 'Paging Animation' }));
+    });
+    expect(globalAnimated()).toBe(false);
+  });
+
+  const defaultAnimated = defaultViewSettings.animated;
+
+  it('resets the global value when the book already holds the default', async () => {
+    const reset = await openPanel(defaultAnimated, !defaultAnimated);
+    expect(globalAnimated()).toBe(!defaultAnimated);
+    await reset();
+    expect(globalAnimated()).toBe(defaultAnimated);
+  });
+
+  it('remembers the default for the display profile when a reset changes the book', async () => {
+    const reset = await openPanel(!defaultAnimated, !defaultAnimated);
+    vi.mocked(rememberProfileLayout).mockClear();
+    await reset();
+    expect(globalAnimated()).toBe(defaultAnimated);
+    expect(rememberProfileLayout).toHaveBeenCalledWith(expect.anything(), 'book-1', {
+      animated: defaultAnimated,
+    });
   });
 });

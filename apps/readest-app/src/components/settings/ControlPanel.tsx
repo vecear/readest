@@ -221,6 +221,9 @@ const ControlPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterRes
       false,
       true,
     );
+    const defaults = appService?.getDefaultViewSettings();
+    if (defaults && getViewSettings(bookKey)?.animated === defaults.animated)
+      saveViewSettings(envConfig, bookKey, 'animated', defaults.animated, false, false);
     if (appService?.hasUpdater) {
       const { autoCheckUpdates = true, updateChannel = 'stable' } = DEFAULT_SYSTEM_SETTINGS;
       saveSysSettings(envConfig, 'autoCheckUpdates', autoCheckUpdates);
@@ -358,7 +361,8 @@ const ControlPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterRes
     // Mount runs this too; only a change is the reader's choice.
     if (FORK_DISPLAY_PROFILES && animated !== viewSettings.animated)
       void rememberProfileLayout(envConfig, bookKey, { animated });
-    saveViewSettings(envConfig, bookKey, 'animated', animated, false, false);
+    if (animated !== viewSettings.animated)
+      saveViewSettings(envConfig, bookKey, 'animated', animated, false, false);
     // Mesh-curl eligibility depends on `animated`.
     applyTurnAttributes();
     // eslint-disable-next-line react-hooks/exhaustive-deps
