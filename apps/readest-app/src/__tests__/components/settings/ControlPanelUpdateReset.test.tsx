@@ -26,6 +26,11 @@ const appService = {
   },
 };
 
+// The cases below change the settings of all books, the upstream default scope.
+vi.mock('@/utils/fork', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/utils/fork')>()),
+  FORK_SETTINGS_PER_BOOK_DEFAULT: false,
+}));
 vi.mock('@/context/EnvContext', () => ({
   useEnv: () => ({ envConfig: { getAppService: async () => appService }, appService }),
 }));

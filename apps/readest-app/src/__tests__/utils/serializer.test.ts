@@ -40,6 +40,23 @@ describe('BookConfig serialization', () => {
     expect(parsed.searchConfig).toEqual({ query: 'alice' });
   });
 
+  it('round-trips a book set to all books while the default is this book', () => {
+    const global = { ...globalViewSettings, isGlobal: false } as ViewSettings;
+    const roundTrip = (isGlobal: boolean) => {
+      const saved = serializeConfig(
+        { updatedAt: 1, viewSettings: { isGlobal } },
+        global,
+        defaultSearchConfig,
+      );
+      return {
+        stored: JSON.parse(saved).viewSettings,
+        loaded: deserializeConfig(saved, global, defaultSearchConfig).viewSettings!.isGlobal,
+      };
+    };
+    expect(roundTrip(true)).toEqual({ stored: { isGlobal: true }, loaded: true });
+    expect(roundTrip(false)).toEqual({ stored: {}, loaded: false });
+  });
+
   it('writes schemaVersion to raw config JSON without mutating the caller object', () => {
     const config: Partial<BookConfig> = {
       updatedAt: 456,

@@ -419,6 +419,7 @@ describe('NativeAppService updater in the personal fork', () => {
     vi.doMock('@/utils/fork', () => ({
       FORK_DISABLE_READEST_ACCOUNT: false,
       FORK_DISABLE_OFFICIAL_UPDATES: false,
+      FORK_SETTINGS_PER_BOOK_DEFAULT: false,
       FORK_HIDE_PURCHASES: false,
     }));
     for (const os of ['windows', 'android'] as const) {

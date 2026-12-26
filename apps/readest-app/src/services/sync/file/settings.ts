@@ -95,6 +95,10 @@ export const FILE_SYNC_SETTINGS_EXCLUDED_PATHS = [
   // desktop ignores both, so a desktop's values must not reach a phone.
   'globalViewSettings.disableClick',
   'globalViewSettings.disableSwipe',
+  // Whether settings apply to all books or to the open one by default. Each
+  // device migrates this fork default itself and no UI changes the global
+  // value; a device on an older version would push its `true` back.
+  'globalViewSettings.isGlobal',
   // Page layouts remembered per display profile belong to this device's screens.
   'displayProfileLayouts',
   // Texture selections point at image files that only this device holds.
@@ -279,8 +283,11 @@ const applyLocalPrefs = (prefs: LocalPrefs): void => {
 // --- When the local settings last changed ----------------------------------
 
 const LOCAL_STATE_KEY = 'readest-fork-file-sync-settings';
-/** State recorded since the hash covers {@link LocalPrefs} too. */
-const LOCAL_STATE_VERSION = 2;
+/**
+ * State recorded since the hash covers {@link LocalPrefs} too (2) and no longer
+ * covers `globalViewSettings.isGlobal` (3).
+ */
+const LOCAL_STATE_VERSION = 3;
 
 interface LocalSettingsState {
   /** canonicalJson of the syncable settings and local prefs as last seen here. */
@@ -313,6 +320,26 @@ const writeLocalState = (state: LocalSettingsState): void => {
 };
 
 /**
+ * Whether `known`, recorded by an older version, holds other settings than
+ * these. A change in what the hash covers is not an edit: stamping it as one
+ * would push this device's settings over newer ones it has not pulled yet.
+ */
+const changedSinceOldState = (
+  known: LocalSettingsState,
+  snapshot: Partial<SystemSettings>,
+  prefs: LocalPrefs,
+): boolean => {
+  // Up to version 2 the hash covered `isGlobal`, which was always true.
+  const withIsGlobal = {
+    ...snapshot,
+    globalViewSettings: { ...snapshot.globalViewSettings, isGlobal: true },
+  } as Partial<SystemSettings>;
+  return ![snapshot, withIsGlobal].some(
+    (s) => known.hash === (known.version === undefined ? hashSettings(s) : hashAll(s, prefs)),
+  );
+};
+
+/**
  * Note the current syncable settings, stamping a change with the time it is
  * seen. Settings first seen on this device (no record yet) get time 0, so a
  * fresh install takes the synced settings rather than pushing its defaults.
@@ -331,9 +358,8 @@ export const noteLocalSettings = (
   let state: LocalSettingsState;
   if (!known) state = { hash, changedAt: 0, version: LOCAL_STATE_VERSION };
   else if (known.version !== LOCAL_STATE_VERSION) {
-    // Recorded before the prefs synced: they are not a new change, so the
-    // change time carries over unless the settings themselves changed.
-    const changed = known.hash !== hashSettings(snapshot);
+    // The change time carries over unless the settings themselves changed.
+    const changed = changedSinceOldState(known, snapshot, prefs);
     state = { hash, changedAt: changed ? editedAt : known.changedAt, version: LOCAL_STATE_VERSION };
   } else if (known.hash !== hash)
     state = { hash, changedAt: editedAt, version: LOCAL_STATE_VERSION };

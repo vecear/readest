@@ -521,7 +521,7 @@ export interface SystemSettings {
   migrationVersion: number;
   /**
    * Readest CCL: the fork's one-off default changes already applied to this
-   * device's settings (see `migrateForkPageTurnDefaults`). Device-local, never
+   * device's settings (see `migrateForkDefaults`). Device-local, never
    * synced.
    */
   forkDefaultsVersion?: number;

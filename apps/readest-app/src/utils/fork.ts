@@ -147,3 +147,15 @@ export const FORK_VERTICAL_LAYERED_TURN = true;
  * starting copy, as upstream.
  */
 export const FORK_FILE_SYNC_MERGE_BEFORE_WRITE = true;
+
+/**
+ * Settings changed while a book is open apply to that book by default, not to
+ * all books. The settings dialog menu ("Apply to All Books" / "Apply to This
+ * Book") only ever changes the open book's `isGlobal`, never the global value,
+ * so the global value is purely the default for books that did not pick one.
+ * Existing installs get the new default once, through fork defaults version 2
+ * (`migrateForkDefaults` in `services/settingsService.ts`). The global value is
+ * not synced, so a device on an older version cannot turn it back. Settings
+ * opened without a book still apply to all books. Off, upstream behavior.
+ */
+export const FORK_SETTINGS_PER_BOOK_DEFAULT = true;

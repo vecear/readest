@@ -27,6 +27,7 @@ import {
   DEFAULT_VIEW_SETTINGS_CONFIG,
 } from './constants';
 import { DEFAULT_AI_SETTINGS } from './ai/constants';
+import { FORK_SETTINGS_PER_BOOK_DEFAULT } from '@/utils/fork';
 import { getTargetLang, isCJKEnv } from '@/utils/misc';
 import { safeLoadJSON, safeSaveJSON } from './persistence';
 import { ensureDeviceIdentity } from './deviceIdentity';
@@ -124,27 +125,33 @@ export function migrateLibraryThenSort(settings: SystemSettings): void {
 }
 
 /**
- * Readest CCL: bump when a fork default must reach existing installs. Version 1
- * turns tap-to-turn off and swipe-to-turn on for mobile (desktop gates both
- * gestures by platform, see app/reader/utils/pageTurnGestures.ts).
+ * Readest CCL: bump when a fork default must reach existing installs, and add
+ * its step to `migrateForkDefaults`.
+ * 1: tap-to-turn off and swipe-to-turn on for mobile (desktop gates both
+ *    gestures by platform, see app/reader/utils/pageTurnGestures.ts).
+ * 2: settings apply to the open book by default (FORK_SETTINGS_PER_BOOK_DEFAULT).
  */
-export const FORK_DEFAULTS_VERSION = 1;
+export const FORK_DEFAULTS_VERSION = 2;
 
 /**
- * Apply the fork's page-turn defaults once to settings saved before them, so an
- * existing install gets them too. Later user changes are kept: the version is
- * recorded and the migration never runs again on this device. Per-book configs
- * only store differences from these globals, so books without their own
- * override follow along. Returns whether `settings` changed.
+ * Apply the fork's defaults once to settings saved before them, so an existing
+ * install gets them too. Each step runs only for installs older than its
+ * version, so later user changes are kept. Per-book configs only store
+ * differences from these globals, so books without their own override follow
+ * along. Returns whether `settings` changed.
  */
-export function migrateForkPageTurnDefaults(settings: SystemSettings, isMobile: boolean): boolean {
-  if ((settings.forkDefaultsVersion ?? 0) >= FORK_DEFAULTS_VERSION) return false;
-  if (isMobile) {
+export function migrateForkDefaults(settings: SystemSettings, isMobile: boolean): boolean {
+  const from = settings.forkDefaultsVersion ?? 0;
+  if (from >= FORK_DEFAULTS_VERSION) return false;
+  if (from < 1 && isMobile) {
     settings.globalViewSettings = {
       ...settings.globalViewSettings,
       disableClick: true,
       disableSwipe: false,
     };
+  }
+  if (from < 2 && FORK_SETTINGS_PER_BOOK_DEFAULT) {
+    settings.globalViewSettings = { ...settings.globalViewSettings, isGlobal: false };
   }
   settings.forkDefaultsVersion = FORK_DEFAULTS_VERSION;
   return true;
@@ -207,7 +214,7 @@ export async function loadSettings(ctx: Context): Promise<SystemSettings> {
   }
 
   migrateLibraryThenSort(settings);
-  const forkDefaultsMigrated = migrateForkPageTurnDefaults(settings, ctx.isMobile);
+  const forkDefaultsMigrated = migrateForkDefaults(settings, ctx.isMobile);
   // Recover this account's durable edits offline without refreshing its token.
   // Other accounts' edits stay in the journal until their owner signs in.
   const user = JSON.parse(localStorage.getItem('user') || '{}') as { id?: string };

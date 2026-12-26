@@ -11,7 +11,7 @@ import {
   FORK_DEFAULTS_VERSION,
   getDefaultViewSettings,
   loadSettings,
-  migrateForkPageTurnDefaults,
+  migrateForkDefaults,
   type Context,
 } from '@/services/settingsService';
 import type { SystemSettings } from '@/types/settings';
@@ -74,12 +74,12 @@ describe('fork page-turn defaults', () => {
   });
 });
 
-describe('migrateForkPageTurnDefaults', () => {
+describe('migrateForkDefaults: page-turn step (version 1)', () => {
   it('applies the mobile defaults to settings saved before the fork default', () => {
     const settings = {
       globalViewSettings: { disableClick: false, disableSwipe: true },
     } as unknown as SystemSettings;
-    expect(migrateForkPageTurnDefaults(settings, true)).toBe(true);
+    expect(migrateForkDefaults(settings, true)).toBe(true);
     expect(settings.globalViewSettings.disableClick).toBe(true);
     expect(settings.globalViewSettings.disableSwipe).toBe(false);
     expect(settings.forkDefaultsVersion).toBe(FORK_DEFAULTS_VERSION);
@@ -90,16 +90,27 @@ describe('migrateForkPageTurnDefaults', () => {
       forkDefaultsVersion: FORK_DEFAULTS_VERSION,
       globalViewSettings: { disableClick: false, disableSwipe: true },
     } as unknown as SystemSettings;
-    expect(migrateForkPageTurnDefaults(settings, true)).toBe(false);
+    expect(migrateForkDefaults(settings, true)).toBe(false);
     expect(settings.globalViewSettings.disableClick).toBe(false);
     expect(settings.globalViewSettings.disableSwipe).toBe(true);
+  });
+
+  it('does not run again when a version 1 install moves to a later version', () => {
+    const settings = {
+      forkDefaultsVersion: 1,
+      globalViewSettings: { disableClick: false, disableSwipe: true },
+    } as unknown as SystemSettings;
+    expect(migrateForkDefaults(settings, true)).toBe(true);
+    expect(settings.globalViewSettings.disableClick).toBe(false);
+    expect(settings.globalViewSettings.disableSwipe).toBe(true);
+    expect(settings.forkDefaultsVersion).toBe(FORK_DEFAULTS_VERSION);
   });
 
   it('desktop only records the version: its gestures are gated by platform', () => {
     const settings = {
       globalViewSettings: { disableClick: false, disableSwipe: false },
     } as unknown as SystemSettings;
-    expect(migrateForkPageTurnDefaults(settings, false)).toBe(true);
+    expect(migrateForkDefaults(settings, false)).toBe(true);
     expect(settings.globalViewSettings.disableClick).toBe(false);
     expect(settings.globalViewSettings.disableSwipe).toBe(false);
     expect(settings.forkDefaultsVersion).toBe(FORK_DEFAULTS_VERSION);

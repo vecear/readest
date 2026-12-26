@@ -98,8 +98,10 @@ const MiscPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterReset 
     }
     // Only a book's own CSS (Apply to This Book) gets the clock it syncs on
     // (#8245). CSS for all books syncs with the settings, and file sync would
-    // otherwise pin it on this book for every peer.
-    if (viewSettings.isGlobal === false) viewSettings.userStylesheetsUpdatedAt = Date.now();
+    // otherwise pin it on this book for every peer. Without a book these are the
+    // global settings, whose `isGlobal` is only the default for books.
+    if (bookKey && viewSettings.isGlobal === false)
+      viewSettings.userStylesheetsUpdatedAt = Date.now();
 
     setViewSettings(bookKey, { ...viewSettings });
     getView(bookKey)?.renderer.setStyles?.(getStyles(viewSettings));

@@ -80,4 +80,13 @@ describe('MiscPanel stylesheet clock (#8245)', () => {
     // has none of its own.
     expect(h.globalViewSettings).not.toHaveProperty('userStylesheetsUpdatedAt');
   });
+
+  // Readest CCL: the global `isGlobal` is false there (FORK_SETTINGS_PER_BOOK_DEFAULT).
+  test('nor does it when settings apply to one book by default', () => {
+    h.globalViewSettings = { ...h.globalViewSettings, isGlobal: false };
+    render(<MiscPanel bookKey='' onRegisterReset={() => {}} />);
+    applyContentCSS('img { display: none; }');
+
+    expect(h.globalViewSettings).not.toHaveProperty('userStylesheetsUpdatedAt');
+  });
 });

@@ -10,6 +10,7 @@ import { StatisticsDb } from '@/services/statistics/statisticsDb';
 import { getBookDirOfPath, getLibraryFilename, getLocalBookFilename } from '@/utils/book';
 import { getAbsOfflineDir } from '@/utils/audiobook';
 import { stampBookConfigSchema } from '@/utils/serializer';
+import { FORK_SETTINGS_PER_BOOK_DEFAULT } from '@/utils/fork';
 import { configureZip } from '@/utils/zip';
 import { mergeEntries } from '@/services/vocabulary/entry';
 import {
@@ -105,7 +106,7 @@ export const BACKUP_SETTINGS_BLACKLIST = [
   // migrations are not skipped.
   'version',
   'migrationVersion',
-  // Personal fork: the page-turn defaults migration is per device.
+  // Personal fork: the fork defaults migration is per device.
   'forkDefaultsVersion',
   // Personal fork: layouts remembered for this device's screens.
   'displayProfileLayouts',
@@ -255,6 +256,14 @@ export function mergeRestoredSettings(
   ) as unknown as SystemSettings;
   if (current.bookshelves || backup.bookshelves)
     merged.bookshelves = mergeBookshelfStates(current.bookshelves, backup.bookshelves);
+  // Fork: whether settings apply to all books or to the open one by default is
+  // this device's own (FORK_SETTINGS_PER_BOOK_DEFAULT). A backup made before
+  // that default says "all books", and the migration that turned it runs only
+  // once per device, so the backup would turn it back for good.
+  const scope = current.globalViewSettings?.isGlobal;
+  if (FORK_SETTINGS_PER_BOOK_DEFAULT && typeof scope === 'boolean' && merged.globalViewSettings) {
+    merged.globalViewSettings = { ...merged.globalViewSettings, isGlobal: scope };
+  }
   return merged;
 }
 

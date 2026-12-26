@@ -7,6 +7,7 @@ const fork = vi.hoisted(() => ({ unlockLocal: true }));
 vi.mock('@/utils/fork', () => ({
   FORK_DISABLE_READEST_ACCOUNT: false,
   FORK_DISABLE_OFFICIAL_UPDATES: true,
+  FORK_SETTINGS_PER_BOOK_DEFAULT: false,
   FORK_HIDE_PURCHASES: true,
   get FORK_UNLOCK_LOCAL_FEATURES() {
     return fork.unlockLocal;

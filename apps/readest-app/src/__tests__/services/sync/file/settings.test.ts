@@ -15,6 +15,7 @@ import type { FileSyncProvider } from '@/services/sync/file/provider';
 import {
   __resetFileSettingsSyncForTests,
   noteLocalSettings,
+  readLocalPrefs,
   syncSettingsFile,
   toSyncableSettings,
   type RemoteSettingsFile,
@@ -210,6 +211,15 @@ describe('toSyncableSettings', () => {
     expect(synced).toEqual({ globalViewSettings: { defaultFontSize: 16 } });
   });
 
+  // The fork's per-book default is migrated on each device; a device still on an
+  // older version keeps `true` stored and would push it back.
+  test('keeps the all-books / this-book default on each device', () => {
+    const synced = toSyncableSettings({
+      globalViewSettings: { defaultFontSize: 16, isGlobal: false },
+    } as unknown as SystemSettings);
+    expect(synced).toEqual({ globalViewSettings: { defaultFontSize: 16 } });
+  });
+
   test('does not mutate its input', () => {
     const settings = deviceSettings();
     toSyncableSettings(settings);
@@ -293,6 +303,57 @@ describe('syncSettingsFile', () => {
     expect(settings['googleDrive']).toEqual(deviceSettings().googleDrive);
     expect(settings['pinCodeHash']).toBe('pin-hash');
     expect(settings['aiSettings']).toEqual({ model: 'gpt', openrouterApiKey: 'router-key' });
+  });
+
+  test('a remote file from an older version does not turn settings global again', async () => {
+    const { provider, setRemote } = memoryProvider();
+    const settings = deviceSettings();
+    setLocal({
+      ...settings,
+      globalViewSettings: { ...settings.globalViewSettings, isGlobal: false },
+    });
+    noteLocalSettings(local(), 1_000);
+    setRemote(5_000, { globalViewSettings: { defaultFontSize: 20, isGlobal: true } });
+
+    expect(await syncSettingsFile(envConfig, provider, 'silent')).toBe('pulled');
+    expect(local().globalViewSettings.defaultFontSize).toBe(20);
+    expect(local().globalViewSettings.isGlobal).toBe(false);
+  });
+
+  // The hash recorded before the upgrade covered `isGlobal: true`. Its leaving
+  // the synced set is not an edit: stamping it as one would push this device's
+  // settings over a newer remote file it has not pulled yet.
+  test('upgrading past the synced isGlobal is not a local change', async () => {
+    const { provider, setRemote, writes } = memoryProvider();
+    const snapshot = toSyncableSettings(local());
+    localStorage.setItem(
+      'readest-fork-file-sync-settings',
+      JSON.stringify({
+        hash: canonicalJson({
+          settings: {
+            ...snapshot,
+            globalViewSettings: { ...snapshot.globalViewSettings, isGlobal: true },
+          },
+          local: readLocalPrefs(),
+        }),
+        changedAt: 1_000,
+        version: 2,
+      }),
+    );
+    setRemote(5_000, { ...snapshot, libraryColumns: 8 });
+
+    expect(noteLocalSettings(local()).changedAt).toBe(1_000);
+    expect(await syncSettingsFile(envConfig, provider, 'silent')).toBe('pulled');
+    expect((local() as unknown as Record<string, unknown>)['libraryColumns']).toBe(8);
+    expect(writes).toEqual([]);
+  });
+
+  test('an edit made before the upgrade was noted still counts as a change', () => {
+    localStorage.setItem(
+      'readest-fork-file-sync-settings',
+      JSON.stringify({ hash: 'something else', changedAt: 1_000, version: 2 }),
+    );
+    expect(noteLocalSettings(local(), 9_000).changedAt).toBe(9_000);
   });
 
   test('a newer local change wins over an older remote file', async () => {

@@ -43,6 +43,7 @@ import {
   UserDailyTTSQuota,
 } from '@/types/quota';
 import { getDefaultMaxBlockSize, getDefaultMaxInlineSize } from '@/utils/config';
+import { FORK_SETTINGS_PER_BOOK_DEFAULT } from '@/utils/fork';
 import { stubTranslation as _ } from '@/utils/misc';
 import { DEFAULT_AI_SETTINGS } from './ai/constants';
 import {
@@ -672,7 +673,7 @@ export const DEFAULT_BOOK_SEARCH_CONFIG: BookSearchConfig = {
 };
 
 export const DEFAULT_VIEW_SETTINGS_CONFIG: ViewSettingsConfig = {
-  isGlobal: true,
+  isGlobal: !FORK_SETTINGS_PER_BOOK_DEFAULT,
 };
 
 export const SYSTEM_SETTINGS_VERSION = 1;
