@@ -316,6 +316,8 @@ const writeLocalState = (state: LocalSettingsState): void => {
  * Note the current syncable settings, stamping a change with the time it is
  * seen. Settings first seen on this device (no record yet) get time 0, so a
  * fresh install takes the synced settings rather than pushing its defaults.
+ * The time only moves forward: settings applied from a device with a fast clock
+ * can be stamped ahead of this one, and a later edit here must still win.
  */
 export const noteLocalSettings = (
   settings: SystemSettings,
@@ -325,14 +327,16 @@ export const noteLocalSettings = (
   const prefs = readLocalPrefs();
   const hash = hashAll(snapshot, prefs);
   const known = readLocalState();
+  const editedAt = known ? Math.max(now, known.changedAt + 1) : now;
   let state: LocalSettingsState;
   if (!known) state = { hash, changedAt: 0, version: LOCAL_STATE_VERSION };
   else if (known.version !== LOCAL_STATE_VERSION) {
     // Recorded before the prefs synced: they are not a new change, so the
     // change time carries over unless the settings themselves changed.
     const changed = known.hash !== hashSettings(snapshot);
-    state = { hash, changedAt: changed ? now : known.changedAt, version: LOCAL_STATE_VERSION };
-  } else if (known.hash !== hash) state = { hash, changedAt: now, version: LOCAL_STATE_VERSION };
+    state = { hash, changedAt: changed ? editedAt : known.changedAt, version: LOCAL_STATE_VERSION };
+  } else if (known.hash !== hash)
+    state = { hash, changedAt: editedAt, version: LOCAL_STATE_VERSION };
   else state = known;
   if (state !== known) writeLocalState(state);
   return { ...state, snapshot, prefs };
@@ -359,9 +363,10 @@ const scheduleNote = (): void => {
 export const watchLocalSettings = (): void => {
   if (unwatchers.length) return;
   unwatchers.push(
-    useSettingsStore.subscribe((state, prev) => {
-      if (!state.settings?.version || state.settings === prev?.settings) return;
-      scheduleNote();
+    // Not gated on a new `settings` reference: `saveSysSettings` edits the
+    // object in place. The note compares hashes, so a non-change stamps nothing.
+    useSettingsStore.subscribe((state) => {
+      if (state.settings?.version) scheduleNote();
     }),
     useThemeStore.subscribe((state, prev) => {
       if (

@@ -9,6 +9,7 @@ import { useQuotaStats } from '@/hooks/useQuotaStats';
 import { useTranslation } from '@/hooks/useTranslation';
 import { debounce } from '@/utils/debounce';
 import { eventDispatcher } from '@/utils/event';
+import { FORK_FILE_SYNC_MERGE_BEFORE_WRITE } from '@/utils/fork';
 import { getStyles } from '@/utils/style';
 import { pickNewerUserStylesheets } from '@/utils/userStylesheets';
 import type { BookNote } from '@/types/book';
@@ -28,6 +29,7 @@ import {
   settingsKeyForBackend,
 } from '@/services/sync/cloudSyncProvider';
 import { removeBookNoteOverlays } from '../utils/annotatorUtil';
+import { mergeRemoteNotesBeforePush } from './pushMergeNotes';
 import { useWindowActiveChanged } from './useWindowActiveChanged';
 
 /**
@@ -138,6 +140,8 @@ export const useFileSync = (bookKey: string) => {
 
   /** Flips true on the first local change after a push, false right before each push. */
   const dirtyRef = useRef(false);
+  /** A backend the last push skipped because its config could not be read first. */
+  const heldBackRef = useRef(false);
   /** Last successful pull timestamp; gates window-focus and open-book pulls. */
   const lastPulledAtRef = useRef(0);
   const hasPulledOnce = useRef(false);
@@ -323,13 +327,25 @@ export const useFileSync = (bookKey: string) => {
   const pushNow = useCallback(async () => {
     if (!isReady) return;
     if (useReaderStore.getState().getViewState(bookKey)?.previewMode) return;
-    const config = getConfig(bookKey);
+    let config = getConfig(bookKey);
     const book = getBookData(bookKey)?.book;
     if (!config || !book) return;
+    let unread: string[] = [];
+    if (FORK_FILE_SYNC_MERGE_BEFORE_WRITE) {
+      const mergesNotes = ({ kind }: { kind: FileSyncBackendKind }) =>
+        allowsPush(kind) && allowsPull(kind) && (sliceFor(kind)?.syncNotes ?? true);
+      ({ config, unread } = await mergeRemoteNotesBeforePush(config, engines.filter(mergesNotes), {
+        ...{ book, bookKey, getConfig, setConfig, getView, getViewsById },
+        persistConfig: async (c) =>
+          appService?.saveBookConfig(book, c, useSettingsStore.getState().settings),
+        onReadError: (kind, e) =>
+          handleSyncError(kind as FileSyncBackendKind, 'file sync pre-push read failed', e),
+      }));
+    }
 
     const pushedKinds: FileSyncBackendKind[] = [];
     for (const { kind, engine } of engines) {
-      if (!allowsPush(kind)) continue;
+      if (!allowsPush(kind) || unread.includes(kind)) continue;
       const ps = sliceFor(kind);
       const wantProgress = ps?.syncProgress ?? true;
       const wantNotes = ps?.syncNotes ?? true;
@@ -355,13 +371,20 @@ export const useFileSync = (bookKey: string) => {
       dirtyRef.current = false;
       await updateLastSyncedAt(pushedKinds, Date.now());
     }
+    heldBackRef.current = unread.length > 0;
+    if (heldBackRef.current) dirtyRef.current = true;
   }, [
     isReady,
     bookKey,
     engines,
     getConfig,
     getBookData,
+    setConfig,
+    getView,
+    getViewsById,
+    appService,
     allowsPush,
+    allowsPull,
     sliceFor,
     ensureDeviceId,
     updateLastSyncedAt,
@@ -626,6 +649,12 @@ export const useFileSync = (bookKey: string) => {
     debouncedPush();
   }, [debouncedPush]);
 
+  // A held-back push has no timer left to flush, so run it now instead.
+  const flushPush = useCallback(() => {
+    if (heldBackRef.current && !debouncedPush.pending()) syncRefs.current.pushNow();
+    else debouncedPush.flush();
+  }, [debouncedPush]);
+
   // Pull once on book open (waiting for a known location), then push if the
   // remote was empty so the per-book directory is created on first use. The
   // book-file/cover uploads ride along on the same trigger.
@@ -712,16 +741,16 @@ export const useFileSync = (bookKey: string) => {
       if (Date.now() - lastPulledAtRef.current < PULL_COOLDOWN_MS) return;
       syncRefs.current.pullNow();
     } else if (dirtyRef.current) {
-      debouncedPush.flush();
+      flushPush();
     }
   });
 
   // Flush any pending debounced push when the hook unmounts (book closed).
   useEffect(() => {
     return () => {
-      debouncedPush.flush();
+      flushPush();
     };
-  }, [debouncedPush]);
+  }, [flushPush]);
 
   return { pushNow, pullNow };
 };

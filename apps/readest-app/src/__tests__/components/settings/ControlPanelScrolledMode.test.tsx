@@ -233,4 +233,15 @@ describe('display profile layouts', () => {
 
     expect(rememberProfileLayout).toHaveBeenCalledWith({}, 'test', { animated: true });
   });
+
+  it('saves Paging Animation when it is toggled and re-applies the turn attributes', () => {
+    render(<ControlPanel bookKey='test' onRegisterReset={() => {}} />);
+    vi.mocked(saveViewSettings).mockClear();
+    applyPageTurnAttributes.mockClear();
+
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Paging Animation' }));
+
+    expect(saveViewSettings).toHaveBeenCalledWith({}, 'test', 'animated', true, false, false);
+    expect(applyPageTurnAttributes).toHaveBeenCalled();
+  });
 });

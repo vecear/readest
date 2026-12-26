@@ -359,6 +359,54 @@ describe('syncSettingsFile', () => {
     expect(remote().updatedAt).toBe(20_500);
   });
 
+  // `saveSysSettings` mutates the stored object and sets the same reference.
+  test('the watcher stamps an edit made in place with when it was made', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(10_000);
+    const { provider, setRemote, remote } = memoryProvider();
+    noteLocalSettings(local(), 1_000);
+    setRemote(1_000, toSyncableSettings(local()));
+    expect(await syncSettingsFile(envConfig, provider, 'silent')).toBe('unchanged');
+
+    vi.setSystemTime(20_000);
+    const { settings, setSettings } = useSettingsStore.getState();
+    (settings as unknown as Record<string, unknown>)['libraryColumns'] = 7;
+    setSettings(settings);
+    expect(local()).toBe(settings);
+    await vi.advanceTimersByTimeAsync(1_000);
+    vi.setSystemTime(90_000);
+
+    expect(noteLocalSettings(local()).changedAt).toBe(20_500);
+    expect(await syncSettingsFile(envConfig, provider, 'silent')).toBe('pushed');
+    expect(remote().updatedAt).toBe(20_500);
+  });
+
+  test('a local edit outranks settings applied from a device with a fast clock', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(10_000);
+    const { provider, setRemote, remote } = memoryProvider();
+    noteLocalSettings(local(), 1_000);
+    setRemote(50_000, { ...toSyncableSettings(local()), libraryColumns: 8 });
+    expect(await syncSettingsFile(envConfig, provider, 'silent')).toBe('pulled');
+
+    setLocal({ ...local(), libraryColumns: 5 });
+    expect(noteLocalSettings(local(), 11_000).changedAt).toBeGreaterThan(50_000);
+
+    expect(await syncSettingsFile(envConfig, provider, 'silent')).toBe('pushed');
+    expect((local() as unknown as Record<string, unknown>)['libraryColumns']).toBe(5);
+    expect((remote().settings as Record<string, unknown>)['libraryColumns']).toBe(5);
+    expect(remote().updatedAt).toBeGreaterThan(50_000);
+    expect(await syncSettingsFile(envConfig, provider, 'silent')).toBe('unchanged');
+  });
+
+  test('an edit found over an old-format record also moves its time forward', () => {
+    localStorage.setItem(
+      'readest-fork-file-sync-settings',
+      JSON.stringify({ hash: 'before the edit', changedAt: 50_000 }),
+    );
+    expect(noteLocalSettings(local(), 11_000).changedAt).toBeGreaterThan(50_000);
+  });
+
   test('send never applies the remote file, receive never writes it', async () => {
     const pulled = memoryProvider();
     noteLocalSettings(local(), 1_000);

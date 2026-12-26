@@ -1,7 +1,9 @@
 import { Book, BookConfig, BookNote } from '@/types/book';
 import type { ProgressHandler } from '@/utils/transfer';
 import { isAudiobook } from '@/utils/audiobook';
+import { FORK_FILE_SYNC_MERGE_BEFORE_WRITE } from '@/utils/fork';
 import { FileHead, FileSyncError, FileSyncProvider } from './provider';
+import { pullFreshBookConfig } from './freshPull';
 import { LocalStore } from './localStore';
 import {
   ancestorsOf,
@@ -810,7 +812,9 @@ export class FileSyncEngine {
                 updatedAt: 0,
                 booknotes: [],
               };
-              const pull = await this.pullBookConfig(merged, localConfig);
+              const pull = FORK_FILE_SYNC_MERGE_BEFORE_WRITE
+                ? await pullFreshBookConfig(this, this.store, merged, localConfig)
+                : await this.pullBookConfig(merged, localConfig);
               if (pull.applied && pull.mergedConfig) {
                 await this.store.saveBookConfig(merged, pull.mergedConfig);
                 if (pull.changed) result.configsDownloaded += 1;
@@ -1194,7 +1198,9 @@ export class FileSyncEngine {
                 let configToPush = config;
                 if (canPull) {
                   try {
-                    const pull = await this.pullBookConfig(book, config);
+                    const pull = FORK_FILE_SYNC_MERGE_BEFORE_WRITE
+                      ? await pullFreshBookConfig(this, this.store, book, config)
+                      : await this.pullBookConfig(book, config);
                     if (pull.applied && pull.mergedConfig) {
                       configToPush = pull.mergedConfig;
                       // Persist the merged superset locally so this device
