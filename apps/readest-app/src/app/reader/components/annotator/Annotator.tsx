@@ -77,6 +77,8 @@ import { runSimpleCC } from '@/utils/simplecc';
 import { getWordCount, isSingleLookupTerm } from '@/utils/word';
 import { getIndexFromCfi } from '@/utils/cfi';
 import { writeTextToClipboard } from '@/utils/clipboard';
+import { openExternalUrl } from '@/utils/open';
+import { buildWebSearchUrl } from '@/utils/webSearch';
 import { formatCitation, getPublishedYear, getTocPathLabels } from '@/utils/citation';
 import { AnnotationLinkType, buildAnnotationUrl } from '@/utils/deeplink';
 import { DEFAULT_NOTE_EXPORT_CONFIG } from '@/services/constants';
@@ -2200,6 +2202,14 @@ const Annotator: React.FC<{ bookKey: string; contentInsets: Insets; gridInsets?:
     eventDispatcher.dispatch('search-term', { term, bookKey });
   };
 
+  const handleWebSearch = () => {
+    if (!selection || !selection.text) return;
+    const url = buildWebSearchUrl(selection.text);
+    if (!url) return;
+    handleDismissPopupAndSelection();
+    openExternalUrl(url);
+  };
+
   /** Whether the lookup was shown in the Notebook's Dictionary tab. */
   const handleDictionary = () => {
     if (!selection || !selection.text) return false;
@@ -3020,6 +3030,8 @@ const Annotator: React.FC<{ bookKey: string; contentInsets: Insets; gridInsets?:
         };
       case 'search':
         return { tooltipText: _(label), Icon, onClick: handleSearch };
+      case 'websearch':
+        return { tooltipText: _(label), Icon, onClick: handleWebSearch };
       case 'dictionary':
         return { tooltipText: _(label), Icon, onClick: handleDictionary };
       case 'systemdictionary':

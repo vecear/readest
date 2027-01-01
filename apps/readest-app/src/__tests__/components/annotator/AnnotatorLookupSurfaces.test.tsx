@@ -65,6 +65,7 @@ const h = vi.hoisted(() => ({
     saveLookupsToVocabulary: true,
   },
   invokeSystemDictionary: vi.fn(),
+  openExternalUrl: vi.fn(),
   // Off on web, Linux and Windows.
   systemDictionarySupported: true,
   recordLookup: vi.fn(),
@@ -224,6 +225,11 @@ vi.mock('@/services/dictionaries/systemDictionary', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/services/dictionaries/systemDictionary')>()),
   isSystemDictionarySupported: () => h.systemDictionarySupported,
   invokeSystemDictionary: h.invokeSystemDictionary,
+}));
+
+vi.mock('@/utils/open', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/utils/open')>()),
+  openExternalUrl: h.openExternalUrl,
 }));
 
 vi.mock('@/store/vocabularyStore', () => ({
@@ -906,6 +912,21 @@ describe('the System Dictionary quick action (#8016)', () => {
 
     expect(h.invokeSystemDictionary).not.toHaveBeenCalled();
     expect(screen.getByTestId('annotation-toolbar')).toBeTruthy();
+  });
+});
+
+describe('the Web Search tool (Readest CCL)', () => {
+  test('opens a Google search for the selection in the browser and dismisses the toolbar', async () => {
+    h.viewSettings.annotationToolbarItems = ['search', 'websearch'];
+    render(<Annotator bookKey='book-1' contentInsets={{ top: 0, right: 0, bottom: 0, left: 0 }} />);
+    await selectText('two  words');
+
+    act(() => {
+      fireEvent.click(screen.getByRole('button', { name: 'Web Search' }));
+    });
+
+    expect(h.openExternalUrl.mock.calls).toEqual([['https://www.google.com/search?q=two%20words']]);
+    expect(screen.queryByTestId('annotation-toolbar')).toBeNull();
   });
 });
 

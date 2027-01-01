@@ -3,7 +3,7 @@ import { FiSearch } from 'react-icons/fi';
 import { FiCopy } from 'react-icons/fi';
 import { FiLink } from 'react-icons/fi';
 import { FiShare } from 'react-icons/fi';
-import { MdQrCode2 } from 'react-icons/md';
+import { MdQrCode2, MdTravelExplore } from 'react-icons/md';
 import { FiImage } from 'react-icons/fi';
 import { PiHighlighterFill } from 'react-icons/pi';
 import { LuBookA, LuBookOpenText, LuBookPlus, LuScanSearch, LuSparkles } from 'react-icons/lu';
@@ -13,6 +13,7 @@ import { FaHeadphones } from 'react-icons/fa6';
 import { IoIosBuild } from 'react-icons/io';
 import { AnnotationToolType } from '@/types/annotator';
 import { isSystemDictionarySupported } from '@/services/dictionaries/systemDictionary';
+import { FORK_WEB_SEARCH_TOOL } from '@/utils/fork';
 import { stubTranslation as _ } from '@/utils/misc';
 
 type AnnotationToolButton = {
@@ -72,6 +73,12 @@ export const annotationToolButtons = createAnnotationToolButtons([
     tooltip: _('Search text after selection'),
     Icon: FiSearch,
     quickAction: true,
+  },
+  {
+    type: 'websearch',
+    label: _('Web Search'),
+    tooltip: _('Search the web after selection'),
+    Icon: MdTravelExplore,
   },
   {
     type: 'dictionary',
@@ -145,7 +152,7 @@ export const annotationToolButtons = createAnnotationToolButtons([
     tooltip: _('Create a quote card image from the selection'),
     Icon: FiImage,
   },
-]);
+]).filter((button) => FORK_WEB_SEARCH_TOOL || button.type !== 'websearch');
 
 export const annotationToolQuickActions = annotationToolButtons.filter(
   (button) => button.quickAction,

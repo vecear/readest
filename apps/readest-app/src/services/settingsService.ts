@@ -27,7 +27,8 @@ import {
   DEFAULT_VIEW_SETTINGS_CONFIG,
 } from './constants';
 import { DEFAULT_AI_SETTINGS } from './ai/constants';
-import { FORK_SETTINGS_PER_BOOK_DEFAULT } from '@/utils/fork';
+import { FORK_SETTINGS_PER_BOOK_DEFAULT, FORK_WEB_SEARCH_TOOL } from '@/utils/fork';
+import { addToolToToolbar } from '@/utils/annotationToolbar';
 import { getTargetLang, isCJKEnv } from '@/utils/misc';
 import { safeLoadJSON, safeSaveJSON } from './persistence';
 import { ensureDeviceIdentity } from './deviceIdentity';
@@ -130,8 +131,9 @@ export function migrateLibraryThenSort(settings: SystemSettings): void {
  * 1: tap-to-turn off and swipe-to-turn on for mobile (desktop gates both
  *    gestures by platform, see app/reader/utils/pageTurnGestures.ts).
  * 2: settings apply to the open book by default (FORK_SETTINGS_PER_BOOK_DEFAULT).
+ * 3: the saved selection toolbar gets Web Search (FORK_WEB_SEARCH_TOOL).
  */
-export const FORK_DEFAULTS_VERSION = 2;
+export const FORK_DEFAULTS_VERSION = 3;
 
 /**
  * Apply the fork's defaults once to settings saved before them, so an existing
@@ -152,6 +154,18 @@ export function migrateForkDefaults(settings: SystemSettings, isMobile: boolean)
   }
   if (from < 2 && FORK_SETTINGS_PER_BOOK_DEFAULT) {
     settings.globalViewSettings = { ...settings.globalViewSettings, isGlobal: false };
+  }
+  const toolbar = settings.globalViewSettings.annotationToolbarItems;
+  if (from < 3 && FORK_WEB_SEARCH_TOOL && Array.isArray(toolbar)) {
+    const search = toolbar.indexOf('search');
+    settings.globalViewSettings = {
+      ...settings.globalViewSettings,
+      annotationToolbarItems: addToolToToolbar(
+        toolbar,
+        'websearch',
+        search < 0 ? undefined : search + 1,
+      ),
+    };
   }
   settings.forkDefaultsVersion = FORK_DEFAULTS_VERSION;
   return true;

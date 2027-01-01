@@ -24,6 +24,12 @@ let mockUserColors: UserHighlightColor[] = [];
 
 // ── Mocks (must be before component imports) ────────────────────────────
 
+// Readest CCL: these lists are upstream's, without the fork's Web Search tool.
+vi.mock('@/utils/fork', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/utils/fork')>()),
+  FORK_WEB_SEARCH_TOOL: false,
+}));
+
 vi.mock('@/context/EnvContext', () => ({
   useEnv: () => ({ envConfig: {}, appService: null }),
 }));

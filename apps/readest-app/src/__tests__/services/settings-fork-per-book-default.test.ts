@@ -67,13 +67,13 @@ beforeEach(() => {
 });
 
 describe('settings apply to this book by default (switch on)', () => {
-  it('a fresh install starts per book, at fork defaults version 2', async () => {
+  it('a fresh install starts per book, at fork defaults version 3', async () => {
     const { loadSettings } = await importService(true);
     for (const isMobile of [true, false]) {
       const { fs } = makeFs();
       const settings = await loadSettings(ctx(fs, isMobile));
       expect(settings.globalViewSettings.isGlobal).toBe(false);
-      expect(settings.forkDefaultsVersion).toBe(2);
+      expect(settings.forkDefaultsVersion).toBe(3);
     }
   });
 
@@ -91,11 +91,11 @@ describe('settings apply to this book by default (switch on)', () => {
       expect(s.globalViewSettings.isGlobal).toBe(false);
       expect(s.globalViewSettings.disableClick).toBe(false);
       expect(s.globalViewSettings.disableSwipe).toBe(true);
-      expect(s.forkDefaultsVersion).toBe(2);
+      expect(s.forkDefaultsVersion).toBe(3);
     }
   });
 
-  it('a mobile install from before any fork default gets both steps', async () => {
+  it('a mobile install from before any fork default gets this step too', async () => {
     const { loadSettings } = await importService(true);
     const { fs, persisted } = makeFs(
       stored({ isGlobal: true, disableClick: false, disableSwipe: true }),
@@ -104,7 +104,7 @@ describe('settings apply to this book by default (switch on)', () => {
     expect(persisted().globalViewSettings.isGlobal).toBe(false);
     expect(persisted().globalViewSettings.disableClick).toBe(true);
     expect(persisted().globalViewSettings.disableSwipe).toBe(false);
-    expect(persisted().forkDefaultsVersion).toBe(2);
+    expect(persisted().forkDefaultsVersion).toBe(3);
   });
 
   it('runs only once: a version 2 install is left alone', async () => {

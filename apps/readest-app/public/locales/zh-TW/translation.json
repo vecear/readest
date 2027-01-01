@@ -3114,5 +3114,7 @@
   "Sync on Launch": "開啟時同步",
   "Sync as soon as the app opens": "App 一開啟就同步",
   "Auto Sync Interval": "自動同步間隔",
-  "Also syncs when you return to the app": "回到 App 時也會同步"
+  "Also syncs when you return to the app": "回到 App 時也會同步",
+  "Web Search": "網頁搜尋",
+  "Search the web after selection": "在網路上搜尋選取後的文字"
 }

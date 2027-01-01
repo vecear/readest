@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { describe, test, expect } from 'vitest';
+import { describe, test, expect, vi } from 'vitest';
 import {
   annotationToolButtons,
   annotationToolQuickActions,
@@ -18,6 +18,12 @@ import {
   getToolbarItems,
   getToolbarGroupStarts,
 } from '@/utils/annotationToolbar';
+
+// Readest CCL: these lists are upstream's, without the fork's Web Search tool.
+vi.mock('@/utils/fork', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/utils/fork')>()),
+  FORK_WEB_SEARCH_TOOL: false,
+}));
 
 describe('annotationToolbar helpers', () => {
   test('the AI context dictionary can run as a quick action', () => {

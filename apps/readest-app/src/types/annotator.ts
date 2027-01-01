@@ -4,6 +4,7 @@ export type AnnotationToolType =
   | 'highlight'
   | 'annotate'
   | 'search'
+  | 'websearch'
   | 'dictionary'
   | 'contextdictionary'
   | 'xray'

@@ -1,5 +1,6 @@
 import type { AnnotationToolbarItem, AnnotationToolType } from '@/types/annotator';
 import { BookFormat, FIXED_LAYOUT_FORMATS } from '@/types/book';
+import { FORK_WEB_SEARCH_TOOL } from '@/utils/fork';
 
 // Proofread rewrites the rendered text through the content transformers, which
 // every reflowable format runs (Markdown wires the same pipeline in utils/md.ts
@@ -9,6 +10,9 @@ import { BookFormat, FIXED_LAYOUT_FORMATS } from '@/types/book';
 export const supportsProofread = (format: BookFormat | undefined): boolean =>
   !!format && !FIXED_LAYOUT_FORMATS.has(format);
 
+// Readest CCL: Web Search sits right after Search in both lists below.
+const WEB_SEARCH_TOOL: AnnotationToolType[] = FORK_WEB_SEARCH_TOOL ? ['websearch'] : [];
+
 // Canonical order of every annotation tool. Kept in sync with
 // `annotationToolButtons` in AnnotationTools.tsx (asserted by a unit test).
 export const ALL_ANNOTATION_TOOL_TYPES: AnnotationToolType[] = [
@@ -17,6 +21,7 @@ export const ALL_ANNOTATION_TOOL_TYPES: AnnotationToolType[] = [
   'highlight',
   'annotate',
   'search',
+  ...WEB_SEARCH_TOOL,
   'dictionary',
   'contextdictionary',
   'xray',
@@ -43,6 +48,7 @@ export const DEFAULT_ANNOTATION_TOOLBAR_ITEMS: AnnotationToolType[] = [
   'highlight',
   'annotate',
   'search',
+  ...WEB_SEARCH_TOOL,
   'dictionary',
   'translate',
   'tts',

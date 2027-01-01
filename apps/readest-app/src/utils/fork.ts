@@ -168,3 +168,14 @@ export const FORK_SETTINGS_PER_BOOK_DEFAULT = true;
  * order.
  */
 export const FORK_HEADER_LIBRARY_FIRST = true;
+
+/**
+ * Selection toolbar: a Web Search tool that searches Google for the selected
+ * text in the system's default browser (`utils/webSearch.ts`). The default
+ * toolbar has it, right after Search. Existing installs get it added to their
+ * saved toolbar once, through fork defaults version 3 (`migrateForkDefaults` in
+ * `services/settingsService.ts`), so removing it afterwards sticks. Off, the
+ * tool does not exist, as upstream: a saved toolbar that lists it drops it as
+ * an unknown entry.
+ */
+export const FORK_WEB_SEARCH_TOOL = true;
