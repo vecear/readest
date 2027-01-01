@@ -159,3 +159,12 @@ export const FORK_FILE_SYNC_MERGE_BEFORE_WRITE = true;
  * opened without a book still apply to all books. Off, upstream behavior.
  */
 export const FORK_SETTINGS_PER_BOOK_DEFAULT = true;
+
+/**
+ * Reader header: Go to Library sits first (top-left), before the sidebar
+ * toggle. Upstream keeps the toggle first so that it lines up with the toggle
+ * in the sidebar's own header and does not move when the sidebar opens; with
+ * this on, the closed-sidebar toggle sits one slot further in. Off, upstream
+ * order.
+ */
+export const FORK_HEADER_LIBRARY_FIRST = true;

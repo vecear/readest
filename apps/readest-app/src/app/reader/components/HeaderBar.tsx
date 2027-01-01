@@ -24,6 +24,7 @@ import { saveViewSettings } from '@/helpers/settings';
 import { getHeaderTriggerHeight, getHorizontalInsetStyle } from '@/utils/insets';
 import { getBookDataAttributes } from '@/utils/book';
 import { getDirFromUILanguage } from '@/utils/rtl';
+import { FORK_HEADER_LIBRARY_FIRST } from '@/utils/fork';
 import { isForcedMobileLayout } from '../utils/mobileLayout';
 import { HighlighterIcon } from '@/components/HighlighterIcon';
 import Dropdown from '@/components/Dropdown';
@@ -196,6 +197,18 @@ const HeaderBar: React.FC<HeaderBarProps> = ({
   const windowButtonVisible =
     appService?.hasWindowBar && !isTrafficLightVisible && !trafficLightInHeader;
 
+  // Held here so FORK_HEADER_LIBRARY_FIRST can place it on either side of the
+  // sidebar toggle.
+  const goToLibraryButton = (
+    <button
+      title={_('Go to Library')}
+      className='btn btn-ghost hidden h-8 min-h-8 w-8 p-0 sm:flex'
+      onClick={onGoToLibrary}
+    >
+      <VscLibrary size={iconSize18} className='fill-base-content' />
+    </button>
+  );
+
   return (
     <div
       className={clsx(
@@ -309,18 +322,13 @@ const HeaderBar: React.FC<HeaderBarProps> = ({
                 it sits on desktop, so it is not mistaken for Go to Library
                 (#7292). Phones are hidden by `sm:`; iPhone Duo keeps the
                 phone bars, whose TOC tab opens this sidebar (#5634). */}
+            {FORK_HEADER_LIBRARY_FIRST && goToLibraryButton}
             {!isSideBarVisible && !(forceMobileLayout && isIPhoneDuo) && (
               <div className='hidden sm:flex'>
                 <SidebarToggler bookKey={bookKey} />
               </div>
             )}
-            <button
-              title={_('Go to Library')}
-              className='btn btn-ghost hidden h-8 min-h-8 w-8 p-0 sm:flex'
-              onClick={onGoToLibrary}
-            >
-              <VscLibrary size={iconSize18} className='fill-base-content' />
-            </button>
+            {!FORK_HEADER_LIBRARY_FIRST && goToLibraryButton}
             <BookmarkToggler bookKey={bookKey} />
             <DuoBookModeToggler bookKey={bookKey} />
             <TextboxHeaderButton bookKey={bookKey} />

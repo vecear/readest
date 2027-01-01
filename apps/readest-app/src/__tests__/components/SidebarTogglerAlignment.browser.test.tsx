@@ -61,6 +61,12 @@ vi.mock('@/utils/insets', async (importOriginal) => ({
 }));
 vi.mock('@/helpers/settings', () => ({ saveViewSettings: vi.fn() }));
 vi.mock('@/hooks/useKeyDownActions', () => ({ useKeyDownActions: () => {} }));
+// Upstream order: the fork puts Go to Library before the toggle, which moves
+// the closed-sidebar toggle one slot in (FORK_HEADER_LIBRARY_FIRST).
+vi.mock('@/utils/fork', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/utils/fork')>()),
+  FORK_HEADER_LIBRARY_FIRST: false,
+}));
 
 vi.mock('@/app/reader/components/SidebarToggler', () => ({
   default: () => (
