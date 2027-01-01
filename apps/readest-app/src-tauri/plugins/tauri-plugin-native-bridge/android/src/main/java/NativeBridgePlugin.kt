@@ -985,6 +985,13 @@ class NativeBridgePlugin(private val activity: Activity): Plugin(activity) {
             window.statusBarColor = Color.TRANSPARENT
             @Suppress("DEPRECATION")
             window.navigationBarColor = Color.TRANSPARENT
+            if (keepNavigationBar && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                // Readest CCL: a transparent navigation bar gets a translucent
+                // scrim from the system unless its insets source suppresses it.
+                // The gesture handle does; the taskbar on a foldable's inner
+                // screen does not, and a dark band then covers the page bottom.
+                window.isNavigationBarContrastEnforced = false
+            }
             ret.put("success", true)
         } catch (e: Exception) {
             ret.put("success", false)

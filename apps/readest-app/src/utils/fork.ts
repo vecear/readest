@@ -185,7 +185,9 @@ export const FORK_WEB_SEARCH_TOOL = true;
  * long press on it starts Circle to Search. Upstream hides the navigation bar
  * on every page and only toggles the status bar; with this on,
  * `setSystemUIVisibility` sends `keepNavigationBar` and the native side moves
- * the status bar alone. The handle floats over the page's bottom edge: the
+ * the status bar alone, and turns off the system's contrast scrim so no
+ * translucent band is drawn behind the bar (the taskbar on a foldable's inner
+ * screen would get one). The handle floats over the page's bottom edge: the
  * reader's insets come from the display cutout and do not make room for it.
  * Off, upstream behavior.
  */

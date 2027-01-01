@@ -85,6 +85,12 @@ describe('keepNavigationBar reaches the Android window', () => {
       /if \(keepNavigationBar\) \{\s+\w+\.show\(WindowInsets(Compat)?\.Type\.navigationBars\(\)\)/g,
     );
     expect(kept).toHaveLength(2);
+    // A kept navigation bar must not get the system's translucent scrim: the
+    // gesture handle's insets source suppresses it, but the taskbar on a
+    // foldable's inner screen does not, and a dark band then covers the page.
+    expect(body).toMatch(
+      /if \(keepNavigationBar && Build\.VERSION\.SDK_INT >= Build\.VERSION_CODES\.Q\) \{[^}]*window\.isNavigationBarContrastEnforced = false/,
+    );
     // With the flag on, nothing hides the navigation bar or all system bars:
     // those calls stay in the `else` branches only.
     for (const branch of body.split('if (keepNavigationBar) {').slice(1)) {
