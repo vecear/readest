@@ -1,4 +1,5 @@
 import { invoke, Channel } from '@tauri-apps/api/core';
+import { FORK_KEEP_NAVIGATION_HANDLE } from '@/utils/fork';
 import { getOSPlatform } from '@/utils/misc';
 
 /** Android and iOS native paper renderer; only metadata crosses this command. */
@@ -215,7 +216,7 @@ export async function setSystemUIVisibility(
   const result = await invoke<SetSystemUIVisibilityResponse>(
     'plugin:native-bridge|set_system_ui_visibility',
     {
-      payload: request,
+      payload: FORK_KEEP_NAVIGATION_HANDLE ? { ...request, keepNavigationBar: true } : request,
     },
   );
   return result;

@@ -179,3 +179,14 @@ export const FORK_HEADER_LIBRARY_FIRST = true;
  * an unknown entry.
  */
 export const FORK_WEB_SEARCH_TOOL = true;
+
+/**
+ * Android: keep the navigation bar on screen, so the gesture handle stays and a
+ * long press on it starts Circle to Search. Upstream hides the navigation bar
+ * on every page and only toggles the status bar; with this on,
+ * `setSystemUIVisibility` sends `keepNavigationBar` and the native side moves
+ * the status bar alone. The handle floats over the page's bottom edge: the
+ * reader's insets come from the display cutout and do not make room for it.
+ * Off, upstream behavior.
+ */
+export const FORK_KEEP_NAVIGATION_HANDLE = true;

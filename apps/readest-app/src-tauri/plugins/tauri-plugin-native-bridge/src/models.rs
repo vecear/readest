@@ -108,6 +108,10 @@ pub struct InstallPackageResponse {
 pub struct SetSystemUIVisibilityRequest {
     pub visible: bool,
     pub dark_mode: bool,
+    // Readest CCL (FORK_KEEP_NAVIGATION_HANDLE): Android keeps the navigation
+    // bar on screen. Declared here so the field survives the hop to Kotlin.
+    #[serde(default)]
+    pub keep_navigation_bar: bool,
 }
 
 #[derive(Debug, Deserialize, Serialize)]

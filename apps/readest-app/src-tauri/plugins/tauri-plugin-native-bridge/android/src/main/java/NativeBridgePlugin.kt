@@ -111,6 +111,10 @@ class InstallPackageRequestArgs {
 class SetSystemUIVisibilityRequestArgs {
     var visible: Boolean? = false
     var darkMode: Boolean? = false
+    // Readest CCL (FORK_KEEP_NAVIGATION_HANDLE): leave the navigation bar, and
+    // with it the gesture handle, on screen; `visible` then only moves the
+    // status bar.
+    var keepNavigationBar: Boolean? = false
 }
 
 @InvokeArg
@@ -889,6 +893,7 @@ class NativeBridgePlugin(private val activity: Activity): Plugin(activity) {
         val args = invoke.parseArgs(SetSystemUIVisibilityRequestArgs::class.java)
         val visible = args.visible ?: false
         var isDarkMode = args.darkMode ?: false
+        val keepNavigationBar = args.keepNavigationBar ?: false
         val ret = JSObject()
         try {
             val window = activity.window
@@ -922,7 +927,14 @@ class NativeBridgePlugin(private val activity: Activity): Plugin(activity) {
                             WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
                         )
                     }
-                    if (visible) {
+                    if (keepNavigationBar) {
+                        controller.show(WindowInsets.Type.navigationBars())
+                        if (visible) {
+                            controller.show(WindowInsets.Type.statusBars())
+                        } else {
+                            controller.hide(WindowInsets.Type.statusBars())
+                        }
+                    } else if (visible) {
                         controller.show(WindowInsets.Type.statusBars())
                         controller.hide(WindowInsets.Type.navigationBars())
                     } else {
@@ -938,7 +950,14 @@ class NativeBridgePlugin(private val activity: Activity): Plugin(activity) {
                     } else {
                         it.isAppearanceLightStatusBars = false
                     }
-                    if (visible) {
+                    if (keepNavigationBar) {
+                        it.show(WindowInsetsCompat.Type.navigationBars())
+                        if (visible) {
+                            it.show(WindowInsetsCompat.Type.statusBars())
+                        } else {
+                            it.hide(WindowInsetsCompat.Type.statusBars())
+                        }
+                    } else if (visible) {
                         it.show(WindowInsetsCompat.Type.statusBars())
                         it.hide(WindowInsetsCompat.Type.navigationBars())
                     } else {
