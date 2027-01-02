@@ -32,3 +32,16 @@ export const isForcedMobileLayout = (isMobileApp?: boolean, isIPhoneDuo = false)
   !!isMobileApp &&
   window.innerWidth >= 640 &&
   (isIPhoneDuo || FORK_MOBILE_BARS_EVERY_POSE || window.innerWidth <= window.innerHeight);
+
+/**
+ * True while the reader shows the mobile footer bar rather than the desktop one.
+ *
+ * `FooterBar` mounts both and lets CSS pick: the mobile bar shows when the
+ * layout is forced or the window is under the `sm:` (640px) breakpoint. This must
+ * give the same answer, because the view menu drops the controls the mobile
+ * footer's Page View panel holds; if the two disagreed, those controls would be
+ * in neither place. Window height only changes the bars' padding, so it is not
+ * part of the answer.
+ */
+export const usesMobileFooter = (isMobileApp?: boolean, isIPhoneDuo = false): boolean =>
+  isForcedMobileLayout(isMobileApp, isIPhoneDuo) || window.innerWidth < 640;

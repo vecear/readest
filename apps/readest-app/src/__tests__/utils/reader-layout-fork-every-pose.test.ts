@@ -10,7 +10,7 @@ vi.mock('@/utils/fork', async (importOriginal) => ({
   },
 }));
 
-import { isForcedMobileLayout } from '@/app/reader/utils/mobileLayout';
+import { isForcedMobileLayout, usesMobileFooter } from '@/app/reader/utils/mobileLayout';
 
 const setViewport = (width: number, height: number) => {
   Object.defineProperty(window, 'innerWidth', { value: width, configurable: true });
@@ -44,5 +44,22 @@ describe('isForcedMobileLayout with FORK_MOBILE_BARS_EVERY_POSE', () => {
     setViewport(933, 704);
     expect(isForcedMobileLayout(true)).toBe(false);
     expect(isForcedMobileLayout(true, true)).toBe(true); // iPhone Duo
+  });
+});
+
+describe('usesMobileFooter with FORK_MOBILE_BARS_EVERY_POSE', () => {
+  beforeEach(() => {
+    h.flag = true;
+  });
+
+  it('usesMobileFooter: narrow windows, and a mobile app at any width', () => {
+    setViewport(475, 751);
+    expect(usesMobileFooter(false)).toBe(true);
+    setViewport(1024, 768);
+    expect(usesMobileFooter(false)).toBe(false);
+    setViewport(933, 704);
+    expect(usesMobileFooter(true)).toBe(true);
+    h.flag = false;
+    expect(usesMobileFooter(true)).toBe(false);
   });
 });

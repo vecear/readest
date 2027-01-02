@@ -8,6 +8,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('@/utils/fork', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/utils/fork')>()),
   FORK_DISABLE_READEST_ACCOUNT: false,
+  // These cases cover the menu's own layout and zoom buttons, some in a phone-sized
+  // window, where the flag moves those rows to the Page View panel; see
+  // ViewMenu-fork-page-view.test.tsx.
+  FORK_PAGE_VIEW_PANEL: false,
 }));
 
 import ViewMenu from '@/app/reader/components/ViewMenu';

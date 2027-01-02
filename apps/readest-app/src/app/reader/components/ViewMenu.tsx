@@ -40,7 +40,12 @@ import { nextThemeMode } from '@/utils/ambientLight';
 import { saveViewSettings } from '@/helpers/settings';
 import { canToggleFullScreen, toggleFullScreen } from '@/utils/window';
 import { setCoverSpread } from '@/utils/spread';
-import { FORK_DISABLE_READEST_ACCOUNT, FORK_WRITING_MODE_TOGGLE } from '@/utils/fork';
+import {
+  FORK_DISABLE_READEST_ACCOUNT,
+  FORK_PAGE_VIEW_PANEL,
+  FORK_WRITING_MODE_TOGGLE,
+} from '@/utils/fork';
+import { usesMobileFooter } from '@/app/reader/utils/mobileLayout';
 import {
   applyWritingMode,
   getToggledWritingMode,
@@ -83,7 +88,10 @@ const ViewMenu: React.FC<ViewMenuProps> = ({
   const viewSettings = getViewSettings(bookKey)!;
   const viewState = getViewState(bookKey);
 
-  const { themeMode, setThemeMode } = useThemeStore();
+  const { themeMode, setThemeMode, isIPhoneDuo } = useThemeStore();
+  // The mobile footer's Page View panel holds these controls already.
+  const controlsInPanel =
+    FORK_PAGE_VIEW_PANEL && usesMobileFooter(appService?.isMobile, isIPhoneDuo);
   const [isScrolledMode, setScrolledMode] = useState(viewSettings!.scrolled);
   const [scrolledDirection, setScrolledDirection] = useState(
     viewSettings!.scrolledDirection ?? 'vertical',
@@ -335,156 +343,162 @@ const ViewMenu: React.FC<ViewMenuProps> = ({
     >
       {bookData.bookDoc?.rendition?.layout === 'pre-paginated' && (
         <>
-          <div
-            title={_('Zoom Level')}
-            className={clsx('flex items-center justify-between rounded-md')}
-          >
-            <button
-              title={_('Zoom Out')}
-              onClick={zoomOut}
-              className={clsx(
-                'hover:bg-base-300 text-base-content rounded-full p-2',
-                zoomLevel <= MIN_ZOOM_LEVEL && 'btn-disabled text-gray-400',
-              )}
-            >
-              <MdZoomOut />
-            </button>
-            <button
-              title={_('Reset Zoom')}
-              className={clsx(
-                'hover:bg-base-300 text-base-content h-8 min-h-8 w-[50%] rounded-md p-1 text-center',
-              )}
-              onClick={resetZoom}
-            >
-              {Math.round(zoomLevel)}%
-            </button>
-            <button
-              title={_('Zoom In')}
-              onClick={zoomIn}
-              className={clsx(
-                'hover:bg-base-300 text-base-content rounded-full p-2',
-                zoomLevel >= MAX_ZOOM_LEVEL && 'btn-disabled text-gray-400',
-              )}
-            >
-              <MdZoomIn />
-            </button>
-          </div>
+          {!controlsInPanel && (
+            <>
+              <div
+                title={_('Zoom Level')}
+                className={clsx('flex items-center justify-between rounded-md')}
+              >
+                <button
+                  title={_('Zoom Out')}
+                  onClick={zoomOut}
+                  className={clsx(
+                    'hover:bg-base-300 text-base-content rounded-full p-2',
+                    zoomLevel <= MIN_ZOOM_LEVEL && 'btn-disabled text-gray-400',
+                  )}
+                >
+                  <MdZoomOut />
+                </button>
+                <button
+                  title={_('Reset Zoom')}
+                  className={clsx(
+                    'hover:bg-base-300 text-base-content h-8 min-h-8 w-[50%] rounded-md p-1 text-center',
+                  )}
+                  onClick={resetZoom}
+                >
+                  {Math.round(zoomLevel)}%
+                </button>
+                <button
+                  title={_('Zoom In')}
+                  onClick={zoomIn}
+                  className={clsx(
+                    'hover:bg-base-300 text-base-content rounded-full p-2',
+                    zoomLevel >= MAX_ZOOM_LEVEL && 'btn-disabled text-gray-400',
+                  )}
+                >
+                  <MdZoomIn />
+                </button>
+              </div>
 
-          <div
-            title={_('Contrast')}
-            className={clsx('mt-2 flex items-center justify-between rounded-md')}
-          >
-            <button
-              title={_('Decrease Contrast')}
-              onClick={decreaseContrast}
-              className={clsx(
-                'hover:bg-base-300 text-base-content rounded-full p-2',
-                contrast <= MIN_CONTRAST && 'btn-disabled text-gray-400',
-              )}
-            >
-              <MdRemove />
-            </button>
-            <button
-              title={_('Reset Contrast')}
-              className={clsx(
-                'hover:bg-base-300 text-base-content flex h-8 min-h-8 w-[50%] items-center justify-center gap-1 rounded-md p-1 text-center',
-              )}
-              onClick={resetContrast}
-            >
-              <MdContrast size={16} />
-              {Math.round(contrast)}%
-            </button>
-            <button
-              title={_('Increase Contrast')}
-              onClick={increaseContrast}
-              className={clsx(
-                'hover:bg-base-300 text-base-content rounded-full p-2',
-                contrast >= MAX_CONTRAST && 'btn-disabled text-gray-400',
-              )}
-            >
-              <MdAdd />
-            </button>
-          </div>
+              <div
+                title={_('Contrast')}
+                className={clsx('mt-2 flex items-center justify-between rounded-md')}
+              >
+                <button
+                  title={_('Decrease Contrast')}
+                  onClick={decreaseContrast}
+                  className={clsx(
+                    'hover:bg-base-300 text-base-content rounded-full p-2',
+                    contrast <= MIN_CONTRAST && 'btn-disabled text-gray-400',
+                  )}
+                >
+                  <MdRemove />
+                </button>
+                <button
+                  title={_('Reset Contrast')}
+                  className={clsx(
+                    'hover:bg-base-300 text-base-content flex h-8 min-h-8 w-[50%] items-center justify-center gap-1 rounded-md p-1 text-center',
+                  )}
+                  onClick={resetContrast}
+                >
+                  <MdContrast size={16} />
+                  {Math.round(contrast)}%
+                </button>
+                <button
+                  title={_('Increase Contrast')}
+                  onClick={increaseContrast}
+                  className={clsx(
+                    'hover:bg-base-300 text-base-content rounded-full p-2',
+                    contrast >= MAX_CONTRAST && 'btn-disabled text-gray-400',
+                  )}
+                >
+                  <MdAdd />
+                </button>
+              </div>
+            </>
+          )}
 
           <>
-            <div
-              title={_('Zoom Mode')}
-              className={clsx('my-2 flex items-center justify-between rounded-md')}
-            >
-              <button
-                title={_('Single Page')}
-                onClick={() => {
-                  chooseSpreadMode('none');
-                  if (isScrolledMode) setScrolledMode(false);
-                }}
-                className={clsx(
-                  'hover:bg-base-300 text-base-content rounded-full p-2',
-                  !isScrolledMode && shownSpreadMode === 'none' && 'bg-base-300/75',
-                )}
+            {!controlsInPanel && (
+              <div
+                title={_('Zoom Mode')}
+                className={clsx('my-2 flex items-center justify-between rounded-md')}
               >
-                <TbColumns1 />
-              </button>
-              <button
-                title={_('Auto Spread')}
-                onClick={() => {
-                  chooseSpreadMode('auto');
-                  if (isScrolledMode) setScrolledMode(false);
-                }}
-                className={clsx(
-                  'hover:bg-base-300 text-base-content rounded-full p-2',
-                  !isScrolledMode && shownSpreadMode === 'auto' && 'bg-base-300/75',
-                )}
-              >
-                <TbColumns2 />
-              </button>
-              <button
-                title={_('Vertical Scrolling')}
-                onClick={() => {
-                  setScrolledDirection('vertical');
-                  if (!isScrolledMode) setScrolledMode(true);
-                }}
-                className={clsx(
-                  'hover:bg-base-300 text-base-content rounded-full p-2',
-                  isScrolledMode && scrolledDirection === 'vertical' && 'bg-base-300/75',
-                )}
-              >
-                <TbCarouselVertical />
-              </button>
-              <button
-                title={_('Horizontal Scrolling')}
-                onClick={() => {
-                  setScrolledDirection('horizontal');
-                  if (!isScrolledMode) setScrolledMode(true);
-                }}
-                className={clsx(
-                  'hover:bg-base-300 text-base-content rounded-full p-2',
-                  isScrolledMode && scrolledDirection === 'horizontal' && 'bg-base-300/75',
-                )}
-              >
-                <TbCarouselHorizontal />
-              </button>
-              <div className='bg-base-300 mx-2 h-6 w-[1px]' />
-              <button
-                title={_('Fit Page')}
-                onClick={setZoomMode.bind(null, 'fit-page')}
-                className={clsx(
-                  'hover:bg-base-300 text-base-content rounded-full p-2',
-                  zoomMode === 'fit-page' && 'bg-base-300/75',
-                )}
-              >
-                <IoMdExpand />
-              </button>
-              <button
-                title={_('Fit Width')}
-                onClick={setZoomMode.bind(null, 'fit-width')}
-                className={clsx(
-                  'hover:bg-base-300 text-base-content rounded-full p-2',
-                  zoomMode === 'fit-width' && 'bg-base-300/75',
-                )}
-              >
-                <TbArrowAutofitWidth />
-              </button>
-            </div>
+                <button
+                  title={_('Single Page')}
+                  onClick={() => {
+                    chooseSpreadMode('none');
+                    if (isScrolledMode) setScrolledMode(false);
+                  }}
+                  className={clsx(
+                    'hover:bg-base-300 text-base-content rounded-full p-2',
+                    !isScrolledMode && shownSpreadMode === 'none' && 'bg-base-300/75',
+                  )}
+                >
+                  <TbColumns1 />
+                </button>
+                <button
+                  title={_('Auto Spread')}
+                  onClick={() => {
+                    chooseSpreadMode('auto');
+                    if (isScrolledMode) setScrolledMode(false);
+                  }}
+                  className={clsx(
+                    'hover:bg-base-300 text-base-content rounded-full p-2',
+                    !isScrolledMode && shownSpreadMode === 'auto' && 'bg-base-300/75',
+                  )}
+                >
+                  <TbColumns2 />
+                </button>
+                <button
+                  title={_('Vertical Scrolling')}
+                  onClick={() => {
+                    setScrolledDirection('vertical');
+                    if (!isScrolledMode) setScrolledMode(true);
+                  }}
+                  className={clsx(
+                    'hover:bg-base-300 text-base-content rounded-full p-2',
+                    isScrolledMode && scrolledDirection === 'vertical' && 'bg-base-300/75',
+                  )}
+                >
+                  <TbCarouselVertical />
+                </button>
+                <button
+                  title={_('Horizontal Scrolling')}
+                  onClick={() => {
+                    setScrolledDirection('horizontal');
+                    if (!isScrolledMode) setScrolledMode(true);
+                  }}
+                  className={clsx(
+                    'hover:bg-base-300 text-base-content rounded-full p-2',
+                    isScrolledMode && scrolledDirection === 'horizontal' && 'bg-base-300/75',
+                  )}
+                >
+                  <TbCarouselHorizontal />
+                </button>
+                <div className='bg-base-300 mx-2 h-6 w-[1px]' />
+                <button
+                  title={_('Fit Page')}
+                  onClick={setZoomMode.bind(null, 'fit-page')}
+                  className={clsx(
+                    'hover:bg-base-300 text-base-content rounded-full p-2',
+                    zoomMode === 'fit-page' && 'bg-base-300/75',
+                  )}
+                >
+                  <IoMdExpand />
+                </button>
+                <button
+                  title={_('Fit Width')}
+                  onClick={setZoomMode.bind(null, 'fit-width')}
+                  className={clsx(
+                    'hover:bg-base-300 text-base-content rounded-full p-2',
+                    zoomMode === 'fit-width' && 'bg-base-300/75',
+                  )}
+                >
+                  <TbArrowAutofitWidth />
+                </button>
+              </div>
+            )}
 
             <MenuItem
               label={_('Separate Cover Page')}
@@ -497,14 +511,16 @@ const ViewMenu: React.FC<ViewMenuProps> = ({
               Icon={rtlSpread ? MdCheck : undefined}
               onClick={() => setRtlSpread(!rtlSpread)}
             />
-            <MenuItem
-              label={_('Lock Horizontal Panning')}
-              toggled={lockHorizontalPan}
-              onClick={toggleLockHorizontalPan}
-              // Horizontal scrolling reads along the x axis, so locking it there
-              // would strand the reader on one page.
-              disabled={isScrolledMode && scrolledDirection === 'horizontal'}
-            />
+            {!controlsInPanel && (
+              <MenuItem
+                label={_('Lock Horizontal Panning')}
+                toggled={lockHorizontalPan}
+                onClick={toggleLockHorizontalPan}
+                // Horizontal scrolling reads along the x axis, so locking it there
+                // would strand the reader on one page.
+                disabled={isScrolledMode && scrolledDirection === 'horizontal'}
+              />
+            )}
           </>
           <hr aria-hidden='true' className='border-base-300 my-1' />
         </>
