@@ -24,7 +24,7 @@ import { saveViewSettings } from '@/helpers/settings';
 import { getHeaderTriggerHeight, getHorizontalInsetStyle } from '@/utils/insets';
 import { getBookDataAttributes } from '@/utils/book';
 import { getDirFromUILanguage } from '@/utils/rtl';
-import { FORK_HEADER_LIBRARY_FIRST } from '@/utils/fork';
+import { FORK_HEADER_LIBRARY_FIRST, FORK_HEADER_TITLE_IN_FLOW } from '@/utils/fork';
 import { isForcedMobileLayout } from '../utils/mobileLayout';
 import { HighlighterIcon } from '@/components/HighlighterIcon';
 import Dropdown from '@/components/Dropdown';
@@ -196,6 +196,7 @@ const HeaderBar: React.FC<HeaderBarProps> = ({
     appService?.hasTrafficLight && !trafficLightInFullscreen && !isTopLeftPanelVisible && isTopLeft;
   const windowButtonVisible =
     appService?.hasWindowBar && !isTrafficLightVisible && !trafficLightInHeader;
+  const titleInFlow = FORK_HEADER_TITLE_IN_FLOW && !windowButtonVisible;
 
   // Held here so FORK_HEADER_LIBRARY_FIRST can place it on either side of the
   // sidebar toggle.
@@ -379,7 +380,7 @@ const HeaderBar: React.FC<HeaderBarProps> = ({
           aria-label={_('Title') + ' - ' + bookTitle}
           className={clsx(
             'header-title z-15 bg-base-100 pointer-events-none hidden flex-1 items-center justify-center sm:flex',
-            !windowButtonVisible && 'absolute inset-0',
+            titleInFlow ? 'min-w-0' : !windowButtonVisible && 'absolute inset-0',
             isHeaderCompact && 'hidden!',
           )}
           {...getBookDataAttributes(bookTitle, bookData?.book?.metadata)}
@@ -388,7 +389,7 @@ const HeaderBar: React.FC<HeaderBarProps> = ({
             aria-hidden='true'
             className={clsx(
               'line-clamp-1 text-center text-xs font-semibold',
-              !windowButtonVisible && 'max-w-[50%]',
+              titleInFlow ? 'min-w-0' : !windowButtonVisible && 'max-w-[50%]',
             )}
           >
             {bookTitle}

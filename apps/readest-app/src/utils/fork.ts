@@ -221,3 +221,15 @@ export const FORK_MARGIN_SLIDER_KEEPS_BOTTOM = true;
  * and the tools scroll before that.
  */
 export const FORK_DOCK_PAGING_BREAKPOINT = true;
+
+/**
+ * Reader header without window buttons (Android, web, macOS with its traffic
+ * lights): the book title takes the room left between the two tool groups and
+ * is cut off there. Laid over the whole bar, it could run under the buttons,
+ * which cover it, when the header is narrow or the groups are wide, as in a
+ * split view. The title is then centered between the groups, not on the bar.
+ * Headers with window buttons already lay it out this way. Off, upstream
+ * behavior: the title is laid over the bar, centered on it, at most half its
+ * width.
+ */
+export const FORK_HEADER_TITLE_IN_FLOW = true;
