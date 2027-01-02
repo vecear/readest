@@ -272,3 +272,13 @@ export const FORK_PAGE_VIEW_PANEL = true;
  * upstream behavior: the dock lies over the bottom of the page.
  */
 export const FORK_PAGINATED_DOCK_CLEARANCE = true;
+
+/**
+ * Annotation list in the sidebar, Android app: a long press (300 ms) on an item
+ * also reveals its copy, delete and edit buttons, without going to the
+ * annotation; a tap still goes there. On a narrow screen the sidebar is a drawer
+ * that a tap closes, so the buttons could not be reached by hover alone. Hover
+ * still reveals them as before, for a pinned sidebar, a mouse or a stylus. Off,
+ * upstream behavior: only the iOS app has the long press.
+ */
+export const FORK_ANDROID_NOTE_LONG_PRESS = true;

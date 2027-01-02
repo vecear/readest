@@ -23,6 +23,7 @@ import { useResponsiveSize } from '@/hooks/useResponsiveSize';
 import { useLongPress } from '@/hooks/useLongPress';
 import { eventDispatcher } from '@/utils/event';
 import { isCfiInLocation } from '@/utils/cfi';
+import { FORK_ANDROID_NOTE_LONG_PRESS } from '@/utils/fork';
 import { buildAnnotationUrl } from '@/utils/deeplink';
 import { buildAnnotationCopyMarkdown } from '@/utils/note';
 import { writeTextToClipboard } from '@/utils/clipboard';
@@ -139,6 +140,11 @@ const BooknoteItem: React.FC<BooknoteItemProps> = ({
   // the card under the finger (#6568). There a long press reveals the actions
   // instead, and the click that iOS sends after it must not navigate.
   const revealOnHover = !appService?.isIOSApp;
+  // Fork: Android keeps hover and gets the long press as well. Where the sidebar
+  // is a drawer, a tap navigates and closes it, so the actions that hover reveals
+  // can't be reached; a long press focuses the card without navigating.
+  const longPressReveals =
+    !revealOnHover || (FORK_ANDROID_NOTE_LONG_PRESS && !!appService?.isAndroidApp);
   const itemRef = useRef<HTMLLIElement>(null);
   const longPressedRef = useRef(false);
   const { handlers: longPressHandlers } = useLongPress({
@@ -289,7 +295,7 @@ const BooknoteItem: React.FC<BooknoteItemProps> = ({
           : handleClickItem
       }
       {...(!onToggleSelection &&
-        !revealOnHover && {
+        longPressReveals && {
           onPointerDown: (e: React.PointerEvent) => {
             longPressedRef.current = false;
             longPressHandlers.onPointerDown(e);

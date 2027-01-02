@@ -17,7 +17,7 @@ const mocks = vi.hoisted(() => {
   const state = { booknotes: [] as { note: string; deletedAt?: number | null }[] };
   return {
     state,
-    appService: { isMobile: false, isIOSApp: false },
+    appService: { isMobile: false, isIOSApp: false, isAndroidApp: false },
     setNotebookVisible: vi.fn(),
     setNotebookActiveTab: vi.fn(),
     setNotebookEditAnnotation: vi.fn(),
@@ -33,6 +33,17 @@ const mocks = vi.hoisted(() => {
     }),
   };
 });
+
+// Off by default, so the upstream cases run on upstream behavior; the fork
+// cases turn it on themselves.
+const h = vi.hoisted(() => ({ flag: false }));
+
+vi.mock('@/utils/fork', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/utils/fork')>()),
+  get FORK_ANDROID_NOTE_LONG_PRESS() {
+    return h.flag;
+  },
+}));
 
 vi.mock('@/store/notebookStore', () => ({
   useNotebookStore: () => ({
@@ -110,11 +121,14 @@ beforeEach(() => {
   vi.clearAllMocks();
   mocks.state.booknotes = [];
   mocks.appService.isIOSApp = false;
+  mocks.appService.isAndroidApp = false;
+  h.flag = false;
 });
 
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
+  h.flag = false;
 });
 
 describe('BooknoteItem', () => {
@@ -475,6 +489,87 @@ describe('BooknoteItem', () => {
     act(() => vi.advanceTimersByTime(300));
     fireEvent.pointerCancel(card, { pointerType: 'touch' });
     fireEvent.keyDown(card, { key: 'Enter' });
+    expect(dispatch).toHaveBeenCalledWith('navigate', expect.anything());
+  });
+
+  it('fork: Android keeps the hover reveal and also reveals on focus', () => {
+    h.flag = true;
+    mocks.appService.isAndroidApp = true;
+    renderItem(makeItem());
+    const cls = screen.getByRole('button', { name: 'Delete' }).closest('.max-h-0')!.className;
+    expect(cls).toContain('group-hover:max-h-8');
+    expect(cls).toContain('group-focus-within:max-h-8');
+  });
+
+  it('fork: long press on Android focuses the card without navigating; a tap still navigates', () => {
+    h.flag = true;
+    vi.useFakeTimers();
+    mocks.appService.isAndroidApp = true;
+    const dispatch = vi.spyOn(eventDispatcher, 'dispatch');
+    renderItem(makeItem());
+    const card = screen.getByText('highlighted words').closest('li')!;
+
+    fireEvent.pointerDown(card, { pointerType: 'touch' });
+    act(() => vi.advanceTimersByTime(300));
+    fireEvent.pointerUp(card, { pointerType: 'touch' });
+    fireEvent.click(card);
+    expect(document.activeElement).toBe(card);
+    expect(dispatch).not.toHaveBeenCalledWith('navigate', expect.anything());
+
+    fireEvent.pointerDown(card, { pointerType: 'touch' });
+    fireEvent.pointerUp(card, { pointerType: 'touch' });
+    fireEvent.click(card);
+    expect(dispatch).toHaveBeenCalledWith('navigate', expect.anything());
+  });
+
+  // Android's WebView follows a long press with contextmenu, not a click.
+  it('fork: a tap on Android still navigates after a long press that sent no click', () => {
+    h.flag = true;
+    vi.useFakeTimers();
+    mocks.appService.isAndroidApp = true;
+    const dispatch = vi.spyOn(eventDispatcher, 'dispatch');
+    renderItem(makeItem());
+    const card = screen.getByText('highlighted words').closest('li')!;
+
+    fireEvent.pointerDown(card, { pointerType: 'touch' });
+    act(() => vi.advanceTimersByTime(300));
+    fireEvent.pointerUp(card, { pointerType: 'touch' });
+    expect(document.activeElement).toBe(card);
+    expect(dispatch).not.toHaveBeenCalledWith('navigate', expect.anything());
+
+    fireEvent.pointerDown(card, { pointerType: 'touch' });
+    fireEvent.pointerUp(card, { pointerType: 'touch' });
+    fireEvent.click(card);
+    expect(dispatch).toHaveBeenCalledWith('navigate', expect.anything());
+  });
+
+  it('fork: has no long press on desktop with the flag on', () => {
+    h.flag = true;
+    vi.useFakeTimers();
+    const dispatch = vi.spyOn(eventDispatcher, 'dispatch');
+    renderItem(makeItem());
+    const card = screen.getByText('highlighted words').closest('li')!;
+
+    fireEvent.pointerDown(card, { pointerType: 'mouse' });
+    act(() => vi.advanceTimersByTime(300));
+    fireEvent.pointerUp(card, { pointerType: 'mouse' });
+    fireEvent.click(card);
+    expect(document.activeElement).not.toBe(card);
+    expect(dispatch).toHaveBeenCalledWith('navigate', expect.anything());
+  });
+
+  it('has no long press on Android with the flag off', () => {
+    vi.useFakeTimers();
+    mocks.appService.isAndroidApp = true;
+    const dispatch = vi.spyOn(eventDispatcher, 'dispatch');
+    renderItem(makeItem());
+    const card = screen.getByText('highlighted words').closest('li')!;
+
+    fireEvent.pointerDown(card, { pointerType: 'touch' });
+    act(() => vi.advanceTimersByTime(300));
+    fireEvent.pointerUp(card, { pointerType: 'touch' });
+    fireEvent.click(card);
+    expect(document.activeElement).not.toBe(card);
     expect(dispatch).toHaveBeenCalledWith('navigate', expect.anything());
   });
 });
