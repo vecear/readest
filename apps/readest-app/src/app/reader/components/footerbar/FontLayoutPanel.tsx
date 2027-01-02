@@ -8,6 +8,7 @@ import { useReaderStore } from '@/store/readerStore';
 import { useSettingsStore } from '@/store/settingsStore';
 import { useTranslation } from '@/hooks/useTranslation';
 import { saveViewSettings } from '@/helpers/settings';
+import { FORK_MARGIN_SLIDER_KEEPS_BOTTOM } from '@/utils/fork';
 import Slider from '@/components/Slider';
 
 const FONT_SIZE_LIMITS = {
@@ -71,7 +72,9 @@ export const FontLayoutPanel: React.FC<FontLayoutPanelProps> = ({
       const gapPercent = Math.round((value / 100) * MAX_GAP_PERCENT);
 
       currentViewSettings.marginTopPx = marginPx;
-      currentViewSettings.marginBottomPx = marginPx / 2;
+      if (!FORK_MARGIN_SLIDER_KEEPS_BOTTOM) {
+        currentViewSettings.marginBottomPx = marginPx / 2;
+      }
       currentViewSettings.marginLeftPx = marginPx / 2;
       currentViewSettings.marginRightPx = marginPx / 2;
 

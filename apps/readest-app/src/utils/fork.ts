@@ -201,3 +201,13 @@ export const FORK_KEEP_NAVIGATION_HANDLE = true;
  * upstream behavior: the button is shown disabled.
  */
 export const FORK_HIDE_UNAVAILABLE_PROOFREAD = true;
+
+/**
+ * Footer bar font panel: the Page Margin slider sets the top, left and right
+ * margins and leaves the bottom one as it is. The bottom margin is the strip
+ * the footer (progress and page number) sits in, so a slider meant for the
+ * page's white space would also squeeze or stretch the footer. The bottom
+ * margin is still set on its own in Settings > Layout. Off, upstream behavior:
+ * the slider also sets the bottom margin, to half of the top one.
+ */
+export const FORK_MARGIN_SLIDER_KEEPS_BOTTOM = true;
