@@ -239,10 +239,10 @@ export const FORK_HEADER_TITLE_IN_FLOW = true;
  * mobile footer, whichever way the device is held, and the sidebar tabs and the
  * read-aloud card follow it. By the window's shape, a foldable or tablet changed
  * to the desktop footer when turned to landscape, and the same controls moved to
- * other places. Narrower windows are already mobile through the CSS breakpoint,
- * and the desktop and web apps are left alone. Off, upstream behavior: only a
- * window no wider than it is tall, or any pose of an iPhone Duo, gets the mobile
- * bars.
+ * other places. Narrower windows are already mobile through the CSS breakpoint.
+ * The web app in a mobile browser follows the same rule; the desktop app and
+ * desktop browsers are left alone. Off, upstream behavior: only a window no
+ * wider than it is tall, or any pose of an iPhone Duo, gets the mobile bars.
  */
 export const FORK_MOBILE_BARS_EVERY_POSE = true;
 
@@ -262,12 +262,13 @@ export const FORK_PAGE_VIEW_PANEL = true;
  * the dock is up, the page area ends above it, as it already does in scrolled
  * mode. A page that fills the height otherwise has its bottom strip under the
  * dock, where nothing can be written. Only fixed-layout books get this, since
- * reflowable text already clears the dock with its margins, and only when the
- * shorter area still shows as many pages: with automatic spreads, near the
- * ratio that decides between one page and two, no room is made and the dock
- * covers the strip as before. Zoomed to other than 100%, or fitted to the
- * width, the page does not shrink: the visible area gets shorter and its bottom
- * strip can be scrolled to. Off, upstream behavior: the dock lies over the
- * bottom of the page.
+ * reflowable text already clears the dock with its margins. One exception, only
+ * while the renderer picks one page or two by the area's ratio: when the shorter
+ * area would change that pick, no room is made and the dock covers the strip as
+ * before. Set to a single page, room is always made. Zoomed to other than 100%,
+ * or fitted to the width, the page does not shrink: the visible area gets
+ * shorter and its bottom strip can be scrolled to. The ink layer also watches
+ * the view's size for this, since the page may move without resizing. Off,
+ * upstream behavior: the dock lies over the bottom of the page.
  */
 export const FORK_PAGINATED_DOCK_CLEARANCE = true;

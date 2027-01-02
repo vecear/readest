@@ -31,19 +31,22 @@ export const clearanceKeepsSpread = (box: { width: number; height: number }, cle
  * Bottom padding (px) of the reader container that keeps a paginated
  * fixed-layout page clear of the drawing dock. `box` is the container's border
  * box, which its own padding does not change, so measuring again with the
- * padding applied gives the same answer. 0 when the page would switch between
- * one and two pages.
+ * padding applied gives the same answer. `autoSpread` says whether the renderer
+ * picks one or two pages by the container's ratio; 0 when it does and the
+ * padding would switch between them.
  */
 export const getPaginatedDockClearance = ({
   isFixedLayout,
+  autoSpread,
   dockBottom,
   box,
 }: {
   isFixedLayout: boolean;
+  autoSpread: boolean;
   dockBottom: number | null;
   box: { width: number; height: number } | null;
 }) => {
   if (!isFixedLayout || dockBottom === null) return 0;
   if (!box || box.width <= 0 || box.height <= 0) return 0;
-  return clearanceKeepsSpread(box, dockBottom) ? dockBottom : 0;
+  return !autoSpread || clearanceKeepsSpread(box, dockBottom) ? dockBottom : 0;
 };

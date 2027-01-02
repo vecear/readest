@@ -1433,6 +1433,7 @@ const FoliateViewer: React.FC<{
       const dockClearance = FORK_PAGINATED_DOCK_CLEARANCE
         ? getPaginatedDockClearance({
             isFixedLayout: !!bookData?.isFixedLayout,
+            autoSpread: getCurrentRendererLayout(viewSettings).spreadMode !== 'none',
             dockBottom: drawingDock?.bottom ?? null,
             box: containerRef.current?.getBoundingClientRect() ?? null,
           })
@@ -1786,6 +1787,9 @@ const FoliateViewer: React.FC<{
     viewSettings?.showHeader,
     viewSettings?.showFooter,
     viewSettings?.scrolled,
+    // Switched with the drawing dock up, the spread decides anew whether the
+    // page makes room for it (see getPaginatedDockClearance).
+    viewSettings?.spreadMode,
     viewSettings?.noContinuousScroll,
     viewState?.ttsEnabled,
     viewState?.drawingEnabled,

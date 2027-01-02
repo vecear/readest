@@ -4,7 +4,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ViewSettings } from '@/types/book';
 
 const h = vi.hoisted(() => ({
-  flag: true,
   pose: 'none',
   view: { id: 'view' },
   viewSettings: null as Record<string, unknown> | null,
@@ -13,12 +12,6 @@ const h = vi.hoisted(() => ({
   setSettingsDialogBookKey: vi.fn(),
   setSettingsDialogOpen: vi.fn(),
   setRequestedPanel: vi.fn(),
-}));
-vi.mock('@/utils/fork', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/utils/fork')>()),
-  get FORK_PAGE_VIEW_PANEL() {
-    return h.flag;
-  },
 }));
 vi.mock('@/app/reader/utils/fixedLayoutView', () => ({
   applyZoomLevel: vi.fn(),
@@ -110,11 +103,11 @@ const rerenderPanel = (
   setSettings(settings);
   rerender(panel(actionTab));
 };
+const lockLabel = () => screen.getByLabelText('Lock Horizontal Panning').closest('label')!;
 const pressed = (name: string) =>
   screen.getByRole('button', { name }).getAttribute('aria-pressed') === 'true';
 
 beforeEach(() => {
-  h.flag = true;
   h.pose = 'none';
   vi.clearAllMocks();
 });
@@ -194,6 +187,21 @@ describe('PageViewPanel', () => {
     expect(applyScrolledMode).toHaveBeenCalledWith(expect.anything(), true);
   });
 
+  it('leaves scrolled flow before the spread is written, and turns sideways before entering it', () => {
+    renderPanel({ scrolled: true, scrolledDirection: 'vertical', spreadMode: 'none' });
+    fireEvent.click(screen.getByRole('button', { name: 'Auto Spread' }));
+    expect(applyScrolledMode).toHaveBeenLastCalledWith(expect.anything(), false);
+    expect(vi.mocked(applyScrolledMode).mock.invocationCallOrder[0]!).toBeLessThan(
+      vi.mocked(applySpreadMode).mock.invocationCallOrder[0]!,
+    );
+    vi.clearAllMocks();
+    fireEvent.click(screen.getByRole('button', { name: 'Horizontal Scrolling' }));
+    expect(applyScrolledMode).toHaveBeenLastCalledWith(expect.anything(), true);
+    expect(vi.mocked(applyScrolledDirection).mock.invocationCallOrder[0]!).toBeLessThan(
+      vi.mocked(applyScrolledMode).mock.invocationCallOrder[0]!,
+    );
+  });
+
   it('shows the spread while paged', () => {
     renderPanel({ scrolled: false, spreadMode: 'none' });
     expect(pressed('Single Page')).toBe(true);
@@ -233,11 +241,15 @@ describe('PageViewPanel', () => {
     expect((screen.getByLabelText('Lock Horizontal Panning') as HTMLInputElement).disabled).toBe(
       true,
     );
+    expect(lockLabel().className).not.toContain('cursor-pointer');
+    expect(lockLabel().className).toContain('opacity-40');
     cleanup();
     renderPanel({ scrolled: false, scrolledDirection: 'horizontal' });
     expect((screen.getByLabelText('Lock Horizontal Panning') as HTMLInputElement).disabled).toBe(
       false,
     );
+    expect(lockLabel().className).toContain('cursor-pointer');
+    expect(lockLabel().className).not.toContain('opacity-40');
   });
 
   it('renders nothing while the book has no view settings yet', () => {

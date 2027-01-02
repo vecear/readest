@@ -118,6 +118,9 @@ export const HandwritingDock: React.FC<HandwritingDockProps> = ({
   onOptionsOpened,
 }) => {
   const _ = useTranslation();
+  // The dock is a size container only while the paging buttons query its width;
+  // the two classes work together or not at all.
+  const pagingFollowsDockWidth = textAvailable && FORK_DOCK_PAGING_BREAKPOINT;
   const [optionsOpen, setOptionsOpen] = useState(false);
   useEffect(() => {
     if (!openOptions) return;
@@ -221,7 +224,7 @@ export const HandwritingDock: React.FC<HandwritingDockProps> = ({
         BAR,
         'bottom-0 box-content h-13 justify-between gap-2 border-t px-3',
         'max-[399px]:gap-1 max-[399px]:px-2',
-        textAvailable && FORK_DOCK_PAGING_BREAKPOINT && '@container',
+        pagingFollowsDockWidth && '@container',
       )}
       style={{ paddingBottom: bottomInset }}
     >
@@ -333,7 +336,7 @@ export const HandwritingDock: React.FC<HandwritingDockProps> = ({
             className={clsx(
               'flex items-center max-[399px]:hidden',
               // The dock's content width: 496 px is a 520 px dock less its padding.
-              textAvailable && FORK_DOCK_PAGING_BREAKPOINT && '@max-[496px]:hidden',
+              pagingFollowsDockWidth && '@max-[496px]:hidden',
               GAP,
             )}
           >

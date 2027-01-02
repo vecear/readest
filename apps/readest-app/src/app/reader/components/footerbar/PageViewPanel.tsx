@@ -118,6 +118,9 @@ export const PageViewPanel: React.FC<PageViewPanelProps> = ({
   const duoBookMode = useReaderStore(
     (s) => s.viewStates[bookKey]?.viewSettings?.duoBookMode ?? true,
   );
+  // Horizontal scrolling reads along the x axis, so locking it there would
+  // strand the reader on one page.
+  const lockUnavailable = scrolled && scrolledDirection === 'horizontal';
   const shownSpreadMode = duoOwnsSpread ? (duoBookMode ? 'auto' : 'none') : spreadMode;
 
   if (!hasSettings) return null;
@@ -143,10 +146,13 @@ export const PageViewPanel: React.FC<PageViewPanelProps> = ({
     withContext((ctx) => {
       if (duoOwnsSpread) {
         saveViewSettings(envConfig, bookKey, 'duoBookMode', mode === 'auto', false, false);
-      } else {
-        applySpreadMode(ctx, mode);
+        applyScrolledMode(ctx, false);
+        return;
       }
+      // The spread is only written in paginated flow (see utils/rendererFlow),
+      // so scrolled flow is left first, in the order ViewMenu applies them.
       applyScrolledMode(ctx, false);
+      applySpreadMode(ctx, mode);
     });
   const chooseScrolling = (direction: 'vertical' | 'horizontal') =>
     withContext((ctx) => {
@@ -292,15 +298,18 @@ export const PageViewPanel: React.FC<PageViewPanelProps> = ({
             <MdAdd size={20} />
           </button>
         </div>
-        <label className='flex min-h-11 min-w-0 cursor-pointer items-center gap-2'>
+        <label
+          className={clsx(
+            'flex min-h-11 min-w-0 items-center gap-2',
+            lockUnavailable ? 'opacity-40' : 'cursor-pointer',
+          )}
+        >
           <span className='line-clamp-2 min-w-0 text-sm'>{_('Lock Horizontal Panning')}</span>
           <input
             type='checkbox'
             className='toggle toggle-sm shrink-0'
             checked={lockHorizontalPan}
-            // Horizontal scrolling reads along the x axis, so locking it there
-            // would strand the reader on one page.
-            disabled={scrolled && scrolledDirection === 'horizontal'}
+            disabled={lockUnavailable}
             onChange={(event) => {
               const locked = event.target.checked;
               withContext((ctx) => applyLockHorizontalPan(ctx, locked));

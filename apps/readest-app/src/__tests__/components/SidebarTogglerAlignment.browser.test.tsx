@@ -66,6 +66,7 @@ vi.mock('@/hooks/useKeyDownActions', () => ({ useKeyDownActions: () => {} }));
 vi.mock('@/utils/fork', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/utils/fork')>()),
   FORK_HEADER_LIBRARY_FIRST: false,
+  FORK_HEADER_TITLE_IN_FLOW: false,
 }));
 
 vi.mock('@/app/reader/components/SidebarToggler', () => ({

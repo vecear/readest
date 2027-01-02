@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { bookDataStoreHooks } from '@/__tests__/helpers/book-data-store-mock';
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useHandwriting } from '@/app/reader/hooks/useHandwriting';
 
@@ -23,8 +23,15 @@ const h = vi.hoisted(() => {
       },
     },
   };
-  return { readerState, settingsState };
+  return { readerState, settingsState, dockClearance: false };
 });
+
+vi.mock('@/utils/fork', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/utils/fork')>()),
+  get FORK_PAGINATED_DOCK_CLEARANCE() {
+    return h.dockClearance;
+  },
+}));
 
 vi.mock('@/store/readerStore', () => ({
   useReaderStore: Object.assign(
@@ -95,7 +102,12 @@ const mountView = () => {
   return { view, frame };
 };
 
+beforeEach(() => {
+  h.dockClearance = false;
+});
+
 afterEach(() => {
+  h.dockClearance = false;
   cleanup();
   document.body.innerHTML = '';
 });
@@ -124,10 +136,11 @@ describe('useHandwriting after a page turn', () => {
   });
 });
 
-// The room made for the drawing dock shortens the view inside an unchanged
+// Fork (FORK_PAGINATED_DOCK_CLEARANCE): the room made for the drawing dock shortens the view inside an unchanged
 // cell, which moves the page without resizing it.
 describe('useHandwriting when only the view resizes', () => {
   it('re-measures the page, and stops watching the view on unmount', async () => {
+    h.dockClearance = true;
     const { view, frame } = mountView();
     h.readerState.getView = () => view;
     let frameLeft = 40;
@@ -146,6 +159,19 @@ describe('useHandwriting when only the view resizes', () => {
 
     unmount();
     expect(watching()).toHaveLength(0);
+  });
+
+  it('does not watch the view with the clearance off (upstream)', async () => {
+    const { view, frame } = mountView();
+    h.readerState.getView = () => view;
+    vi.spyOn(frame, 'getBoundingClientRect').mockImplementation(() => rect(40));
+
+    const { result } = renderHook(() => useHandwriting('book-1'));
+    act(() => result.current.containerRef(document.createElement('div')));
+    await waitFor(() => expect(result.current.pageRect.left).toBe(40));
+    const watching = (el: Element) => [...resizeObservers].some(({ targets }) => targets.has(el));
+    expect(watching(frame)).toBe(true);
+    expect(watching(view)).toBe(false);
   });
 });
 

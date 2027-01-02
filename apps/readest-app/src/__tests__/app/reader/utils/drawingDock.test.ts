@@ -26,12 +26,22 @@ describe('getPaginatedDockClearance', () => {
 
   it('clears the dock only for a fixed-layout page whose spread it will not flip', () => {
     const box = { width: 1024, height: 768 }; // the reader container, not the 593-wide page inside it
-    const args = { isFixedLayout: true, dockBottom: 60, box };
+    const args = { isFixedLayout: true, autoSpread: true, dockBottom: 60, box };
     expect(getPaginatedDockClearance(args)).toBe(60);
     expect(getPaginatedDockClearance({ ...args, isFixedLayout: false })).toBe(0);
     expect(getPaginatedDockClearance({ ...args, dockBottom: null })).toBe(0);
     expect(getPaginatedDockClearance({ ...args, box: null })).toBe(0);
     expect(getPaginatedDockClearance({ ...args, box: { width: 0, height: 0 } })).toBe(0);
     expect(getPaginatedDockClearance({ ...args, box: { width: 800, height: 1000 } })).toBe(0);
+  });
+
+  it('always clears the dock when the ratio does not decide the spread', () => {
+    const box = { width: 800, height: 1000 }; // would cross 1.2
+    const args = { isFixedLayout: true, autoSpread: false, dockBottom: 60, box };
+    expect(getPaginatedDockClearance(args)).toBe(60);
+    expect(getPaginatedDockClearance({ ...args, isFixedLayout: false })).toBe(0);
+    expect(getPaginatedDockClearance({ ...args, dockBottom: null })).toBe(0);
+    expect(getPaginatedDockClearance({ ...args, box: null })).toBe(0);
+    expect(getPaginatedDockClearance({ ...args, box: { width: 0, height: 0 } })).toBe(0);
   });
 });

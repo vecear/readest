@@ -6,7 +6,7 @@ import { HandwritingDock } from '@/app/reader/components/handwriting/Handwriting
 import QuickActionMenu from '@/app/reader/components/annotator/QuickActionMenu';
 import { HANDWRITING_COLORS, MARKER_COLORS } from '@/services/handwriting/model';
 
-const h = vi.hoisted(() => ({ scrolled: false, dispatch: vi.fn(), flag: true }));
+const h = vi.hoisted(() => ({ scrolled: false, dispatch: vi.fn(), flag: false }));
 
 vi.mock('@/utils/fork', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/utils/fork')>()),
@@ -33,13 +33,14 @@ vi.mock('@/store/settingsStore', () => ({
 const INK_COLOR = /^Ink Color: /;
 
 beforeEach(() => {
-  h.flag = true;
+  h.flag = false;
 });
 
 afterEach(() => {
   cleanup();
   h.dispatch.mockClear();
   h.scrolled = false;
+  h.flag = false;
 });
 
 describe('Draw in the instant annotation tools', () => {
@@ -310,6 +311,7 @@ describe('drawing bars', () => {
   });
 
   it('drops paging by the dock width, not the window, when the text tool is there', () => {
+    h.flag = true;
     render(<HandwritingDock {...dockProps()} textAvailable />);
     const paging = screen.getByTestId('dock-paging');
     expect(paging.className).toContain('@max-[496px]:hidden');
@@ -318,12 +320,14 @@ describe('drawing bars', () => {
   });
 
   it('keeps upstream paging rules without the text tool', () => {
+    h.flag = true;
     render(<HandwritingDock {...dockProps()} />);
-    expect(screen.getByTestId('dock-paging').className).not.toContain('@max-[496px]:hidden');
+    const paging = screen.getByTestId('dock-paging');
+    expect(paging.className).not.toContain('@max-[496px]:hidden');
+    expect(paging.closest('.h-13')!.className).not.toContain('@container');
   });
 
   it('keeps upstream paging rules with the flag off', () => {
-    h.flag = false;
     render(<HandwritingDock {...dockProps()} textAvailable />);
     const paging = screen.getByTestId('dock-paging');
     expect(paging.className).not.toContain('@max-[496px]:hidden');

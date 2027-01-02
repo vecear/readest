@@ -70,6 +70,13 @@ vi.mock('@/utils/insets', async (importOriginal) => ({
 vi.mock('@/helpers/settings', () => ({ saveViewSettings: vi.fn() }));
 vi.mock('@/hooks/useKeyDownActions', () => ({ useKeyDownActions: () => {} }));
 
+// Upstream layout: the fork puts the book title between the two tool groups
+// instead of laying it over the whole bar (FORK_HEADER_TITLE_IN_FLOW).
+vi.mock('@/utils/fork', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/utils/fork')>()),
+  FORK_HEADER_TITLE_IN_FLOW: false,
+}));
+
 // Keep reader state isolated; header, dropdown, window controls and CSS are real.
 vi.mock('@/app/reader/components/SidebarToggler', () => ({
   default: () => <button type='button'>sidebar-toggler</button>,

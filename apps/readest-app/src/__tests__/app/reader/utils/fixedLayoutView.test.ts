@@ -140,7 +140,7 @@ describe('fixedLayoutView', () => {
     applyScrolledMode(c, true);
     expect(c.viewSettings.scrolled).toBe(true);
     expect(rememberProfileLayout).toHaveBeenCalledWith(envConfig, 'k', { scrolled: true });
-    expect(setRendererFlow).toHaveBeenCalledWith(renderer, 'scrolled', true, expect.anything());
+    expect(setRendererFlow).toHaveBeenCalledWith(renderer, 'scrolled', true, 'auto');
     expect(applyPageTurnAttributes).toHaveBeenCalled();
     expect(c.setViewSettings).toHaveBeenCalledWith('k', c.viewSettings);
   });
@@ -148,6 +148,7 @@ describe('fixedLayoutView', () => {
   it('leaving scrolled mode turns Webtoon Mode off with it', () => {
     const c = ctx({ scrolled: true, webtoonMode: true });
     applyScrolledMode(c, false);
+    expect(setRendererFlow).toHaveBeenCalledWith(renderer, 'paginated', true, 'auto');
     expect(c.viewSettings.webtoonMode).toBe(false);
     expect(renderer.setAttribute).toHaveBeenCalledWith('scroll-gap', getScrollGapAttr(false));
     expect(saveViewSettings).toHaveBeenCalledWith(
@@ -158,5 +159,19 @@ describe('fixedLayoutView', () => {
       false,
       false,
     );
+  });
+
+  it.each([
+    ['entering scrolled mode', { scrolled: false, webtoonMode: true }, true],
+    ['leaving scrolled mode with Webtoon Mode off', { scrolled: true, webtoonMode: false }, false],
+  ])('%s does not write Webtoon Mode', (_name, settings, scrolled) => {
+    const c = ctx(settings);
+    applyScrolledMode(c, scrolled);
+    expect(c.viewSettings.scrolled).toBe(scrolled);
+    expect(c.viewSettings.webtoonMode).toBe(settings.webtoonMode);
+    expect(vi.mocked(saveViewSettings).mock.calls.map((call) => call[2])).not.toContain(
+      'webtoonMode',
+    );
+    expect(renderer.setAttribute).not.toHaveBeenCalledWith('scroll-gap', expect.anything());
   });
 });

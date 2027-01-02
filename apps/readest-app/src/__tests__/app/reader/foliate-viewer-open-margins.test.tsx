@@ -1,5 +1,5 @@
 import { cleanup, render, waitFor } from '@testing-library/react';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { ComponentProps } from 'react';
 import FoliateViewer from '@/app/reader/components/FoliateViewer';
 
@@ -10,9 +10,10 @@ const { readerState, openGate, bookDataState, attrs, viewSettings, fork } = vi.h
     vertical: false,
     compactMarginTopPx: 16,
     compactMarginBottomPx: 16,
+    spreadMode: 'auto',
   };
   return {
-    fork: { dockClearance: true },
+    fork: { dockClearance: false },
     attrs: new Map<string, string>(),
     bookDataState: { bookData: null as unknown },
     openGate: { pending: null as Promise<void> | null, started: false },
@@ -132,12 +133,17 @@ vi.mock('@/app/reader/components/BrightnessOverlay', () => ({ default: () => nul
 vi.mock('@/app/reader/components/ImageViewer', () => ({ default: () => null }));
 vi.mock('@/app/reader/components/TableViewer', () => ({ default: () => null }));
 
+beforeEach(() => {
+  fork.dockClearance = false;
+});
+
 afterEach(() => {
   viewSettings.vertical = false;
   viewSettings.showHeader = true;
   viewSettings.compactMarginTopPx = 16;
   viewSettings.compactMarginBottomPx = 16;
-  fork.dockClearance = true;
+  viewSettings.spreadMode = 'auto';
+  fork.dockClearance = false;
   readerState.viewState = {};
   bookDataState.bookData = null;
   vi.restoreAllMocks();
@@ -226,35 +232,48 @@ it('keeps horizontal mode edge-to-edge when header is hidden (#5565)', async () 
 
 // Fork (FORK_PAGINATED_DOCK_CLEARANCE): a paginated fixed-layout page fills the
 // container, so the container makes room for the drawing dock while it is up.
-const dockPadding = async (isFixedLayout: boolean) => {
+const dockPadding = async (isFixedLayout: boolean, box = { width: 1024, height: 768 }) => {
   attrs.clear();
   bookDataState.bookData = { isFixedLayout };
   openGate.pending = Promise.resolve();
-  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({
-    width: 1024,
-    height: 768,
-  } as DOMRect);
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(box as DOMRect);
   const shown = props(0);
   const { rerender, getByRole } = render(<FoliateViewer {...shown} />);
   await waitFor(() => expect(attrs.has('margin-bottom')).toBe(true));
   const padding = () => getByRole('main').style.paddingBottom;
-  const toggle = (drawingEnabled: boolean) => {
+  const toggle = (drawingEnabled: boolean, spreadMode = viewSettings.spreadMode) => {
     readerState.viewState = { drawingEnabled };
+    viewSettings.spreadMode = spreadMode;
     rerender(<FoliateViewer {...shown} contentInsets={insets(0)} />);
     return padding();
   };
-  return { closed: padding(), open: toggle(true), reclosed: toggle(false) };
+  return { closed: padding(), toggle };
 };
 
 it('makes room for the drawing dock under a paginated fixed-layout page', async () => {
-  expect(await dockPadding(true)).toEqual({ closed: '0px', open: '60px', reclosed: '0px' });
+  fork.dockClearance = true;
+  const { closed, toggle } = await dockPadding(true);
+  expect(closed).toBe('0px');
+  expect(toggle(true)).toBe('60px');
+  expect(toggle(false)).toBe('0px');
 });
 
 it('leaves the container alone for a paginated reflowable book', async () => {
-  expect((await dockPadding(false)).open).toBe('0px');
+  fork.dockClearance = true;
+  expect((await dockPadding(false)).toggle(true)).toBe('0px');
+});
+
+// 800x1000 shows one page with automatic spreads, and would show two with the
+// dock's height taken off it.
+it('makes no room that would flip an automatic spread, until the spread is set to one page', async () => {
+  fork.dockClearance = true;
+  const { toggle } = await dockPadding(true, { width: 800, height: 1000 });
+  expect(toggle(true, 'auto')).toBe('0px');
+  // Switched with the dock up, as from the Page View panel.
+  expect(toggle(true, 'none')).toBe('60px');
+  expect(toggle(true, 'auto')).toBe('0px');
 });
 
 it('leaves the dock over the page with the clearance off (upstream)', async () => {
-  fork.dockClearance = false;
-  expect((await dockPadding(true)).open).toBe('0px');
+  expect((await dockPadding(true)).toggle(true)).toBe('0px');
 });

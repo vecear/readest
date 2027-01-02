@@ -5,6 +5,7 @@ import { useReaderStore } from '@/store/readerStore';
 import { useSettingsStore } from '@/store/settingsStore';
 import { useBookProgressValue } from '@/store/readerProgressStore';
 import { useEnv } from '@/context/EnvContext';
+import { FORK_PAGINATED_DOCK_CLEARANCE } from '@/utils/fork';
 import { saveSysSettings } from '@/helpers/settings';
 import { HandwritingEditor } from '@/services/handwriting/editor';
 import { HandwritingService, nextInkSession } from '@/services/handwriting/handwritingService';
@@ -253,9 +254,10 @@ export function useHandwriting(bookKey: string) {
     const ro = new ResizeObserver(update);
     ro.observe(cellEl);
     const view = getView(bookKey);
-    // The view can resize inside an unchanged cell, as when room is made for the
-    // drawing dock: the page then moves, often without resizing itself.
-    if (view) ro.observe(view);
+    // Fork: the view can resize inside an unchanged cell, as when room is made
+    // for the drawing dock (FORK_PAGINATED_DOCK_CLEARANCE): the page then moves,
+    // often without resizing itself.
+    if (FORK_PAGINATED_DOCK_CLEARANCE && view) ro.observe(view);
     const renderer = view?.renderer;
     for (const frame of isFixedLayout ? pageFrames(view) : []) ro.observe(frame);
     renderer?.addEventListener('scroll', update);
