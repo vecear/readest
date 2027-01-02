@@ -1,3 +1,5 @@
+import { FORK_MOBILE_BARS_EVERY_POSE } from '@/utils/fork';
+
 /**
  * True for a mobile app on a tablet or foldable held portrait: wide enough to
  * clear the `sm:` (640px) breakpoint, so CSS sees a desktop-width viewport,
@@ -18,6 +20,10 @@
  * matching Apple's guidance to keep a device's controls consistent across
  * poses (#6307). Nothing else, Android tablets and foldables included, changes.
  *
+ * Fork: with `FORK_MOBILE_BARS_EVERY_POSE` every mobile app follows the Duo rule,
+ * so the two paragraphs on portrait and on the Duo exception above describe the
+ * flag off.
+ *
  * Reads the viewport at call time and does not subscribe to resize, matching
  * every call site: orientation changes already re-render these components
  * through the inset updates in `useSafeAreaInsets`.
@@ -25,4 +31,4 @@
 export const isForcedMobileLayout = (isMobileApp?: boolean, isIPhoneDuo = false) =>
   !!isMobileApp &&
   window.innerWidth >= 640 &&
-  (isIPhoneDuo || window.innerWidth <= window.innerHeight);
+  (isIPhoneDuo || FORK_MOBILE_BARS_EVERY_POSE || window.innerWidth <= window.innerHeight);

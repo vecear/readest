@@ -1,7 +1,14 @@
 // @vitest-environment happy-dom
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { isForcedMobileLayout } from '@/app/reader/utils/mobileLayout';
+
+// These cases pin the upstream rule; the fork's is in
+// reader-layout-fork-every-pose.test.ts.
+vi.mock('@/utils/fork', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/utils/fork')>()),
+  FORK_MOBILE_BARS_EVERY_POSE: false,
+}));
 
 const setViewport = (width: number, height: number) => {
   Object.defineProperty(window, 'innerWidth', { value: width, configurable: true });

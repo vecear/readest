@@ -233,3 +233,15 @@ export const FORK_DOCK_PAGING_BREAKPOINT = true;
  * the bar, centered on it, at most half its width.
  */
 export const FORK_HEADER_TITLE_IN_FLOW = true;
+
+/**
+ * Reader bars in the mobile apps: a window at least 640 px wide always gets the
+ * mobile footer, whichever way the device is held, and the sidebar tabs and the
+ * read-aloud card follow it. By the window's shape, a foldable or tablet changed
+ * to the desktop footer when turned to landscape, and the same controls moved to
+ * other places. Narrower windows are already mobile through the CSS breakpoint,
+ * and the desktop and web apps are left alone. Off, upstream behavior: only a
+ * window no wider than it is tall, or any pose of an iPhone Duo, gets the mobile
+ * bars.
+ */
+export const FORK_MOBILE_BARS_EVERY_POSE = true;
