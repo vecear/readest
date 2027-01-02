@@ -18,6 +18,7 @@ import type { IconType } from 'react-icons';
 import type { InkTool } from '@/services/handwriting/model';
 import { DEFAULT_TEXTBOX_PT } from '@/services/textbox/style';
 import { useTranslation } from '@/hooks/useTranslation';
+import { FORK_DOCK_PAGING_BREAKPOINT } from '@/utils/fork';
 import AnnotationToolButton from '../annotator/AnnotationToolButton';
 import HandwritingOptions from './HandwritingOptions';
 import TextboxOptions from '../textbox/TextboxOptions';
@@ -220,6 +221,7 @@ export const HandwritingDock: React.FC<HandwritingDockProps> = ({
         BAR,
         'bottom-0 box-content h-13 justify-between gap-2 border-t px-3',
         'max-[399px]:gap-1 max-[399px]:px-2',
+        textAvailable && FORK_DOCK_PAGING_BREAKPOINT && '@container',
       )}
       style={{ paddingBottom: bottomInset }}
     >
@@ -328,7 +330,12 @@ export const HandwritingDock: React.FC<HandwritingDockProps> = ({
         <div className={clsx('flex shrink-0 items-center', GAP)} dir='ltr'>
           <div
             data-testid='dock-paging'
-            className={clsx('flex items-center max-[399px]:hidden', GAP)}
+            className={clsx(
+              'flex items-center max-[399px]:hidden',
+              // The dock's content width: 496 px is a 520 px dock less its padding.
+              textAvailable && FORK_DOCK_PAGING_BREAKPOINT && '@max-[496px]:hidden',
+              GAP,
+            )}
           >
             <AnnotationToolButton
               showTooltip

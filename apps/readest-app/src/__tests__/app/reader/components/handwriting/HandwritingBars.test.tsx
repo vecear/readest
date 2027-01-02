@@ -1,12 +1,19 @@
 // @vitest-environment happy-dom
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { HandwritingDock } from '@/app/reader/components/handwriting/HandwritingBars';
 import QuickActionMenu from '@/app/reader/components/annotator/QuickActionMenu';
 import { HANDWRITING_COLORS, MARKER_COLORS } from '@/services/handwriting/model';
 
-const h = vi.hoisted(() => ({ scrolled: false, dispatch: vi.fn() }));
+const h = vi.hoisted(() => ({ scrolled: false, dispatch: vi.fn(), flag: true }));
+
+vi.mock('@/utils/fork', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/utils/fork')>()),
+  get FORK_DOCK_PAGING_BREAKPOINT() {
+    return h.flag;
+  },
+}));
 
 vi.mock('@/hooks/useTranslation', () => ({
   useTranslation: () => (key: string, params?: Record<string, string>) =>
@@ -24,6 +31,10 @@ vi.mock('@/store/settingsStore', () => ({
 
 // Swatches are named by color now ("Ink Color: Black"), not all "Ink Color".
 const INK_COLOR = /^Ink Color: /;
+
+beforeEach(() => {
+  h.flag = true;
+});
 
 afterEach(() => {
   cleanup();
@@ -296,6 +307,27 @@ describe('drawing bars', () => {
     expect(paging.contains(screen.getByRole('button', { name: 'Previous Page' }))).toBe(true);
     expect(paging.contains(screen.getByRole('button', { name: 'Next Page' }))).toBe(true);
     expect(paging.contains(screen.getByRole('button', { name: 'Save' }))).toBe(false);
+  });
+
+  it('drops paging by the dock width, not the window, when the text tool is there', () => {
+    render(<HandwritingDock {...dockProps()} textAvailable />);
+    const paging = screen.getByTestId('dock-paging');
+    expect(paging.className).toContain('@max-[496px]:hidden');
+    expect(paging.className).toContain('max-[399px]:hidden'); // upstream rule stays
+    expect(paging.closest('.h-13')!.className).toContain('@container');
+  });
+
+  it('keeps upstream paging rules without the text tool', () => {
+    render(<HandwritingDock {...dockProps()} />);
+    expect(screen.getByTestId('dock-paging').className).not.toContain('@max-[496px]:hidden');
+  });
+
+  it('keeps upstream paging rules with the flag off', () => {
+    h.flag = false;
+    render(<HandwritingDock {...dockProps()} textAvailable />);
+    const paging = screen.getByTestId('dock-paging');
+    expect(paging.className).not.toContain('@max-[496px]:hidden');
+    expect(paging.closest('.h-13')!.className).not.toContain('@container');
   });
 
   it('keeps Undo and Redo out of the scrolling tools, always on screen', () => {

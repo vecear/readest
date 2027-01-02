@@ -211,3 +211,13 @@ export const FORK_HIDE_UNAVAILABLE_PROOFREAD = true;
  * the slider also sets the bottom margin, to half of the top one.
  */
 export const FORK_MARGIN_SLIDER_KEEPS_BOTTOM = true;
+
+/**
+ * Drawing dock with the Text tool (fixed-layout books): the paging buttons go
+ * when the dock itself is under 520 px wide. Six tools and six buttons on the
+ * right take 496 px, and in a split view or beside a pinned sidebar the dock is
+ * much narrower than the window, so the window's width does not tell. Off,
+ * upstream behavior: the buttons go only when the window is under 400 px wide,
+ * and the tools scroll before that.
+ */
+export const FORK_DOCK_PAGING_BREAKPOINT = true;
