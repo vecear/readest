@@ -245,3 +245,13 @@ export const FORK_HEADER_TITLE_IN_FLOW = true;
  * bars.
  */
 export const FORK_MOBILE_BARS_EVERY_POSE = true;
+
+/**
+ * Mobile footer on a fixed-layout (pre-paginated) book such as a PDF: the fourth
+ * button is Page View, and its panel holds zoom, fit, page arrangement,
+ * contrast and the horizontal pan lock. Font & Layout, which it replaces there,
+ * changes nothing in those books. What the panel offers in the view menu is
+ * governed by this same flag. Off, upstream behavior: Font & Layout on every
+ * book.
+ */
+export const FORK_PAGE_VIEW_PANEL = true;

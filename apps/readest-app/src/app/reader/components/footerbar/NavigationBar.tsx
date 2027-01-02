@@ -5,11 +5,14 @@ import { RxSlider as SliderIcon } from 'react-icons/rx';
 import { RiFontFamily as FontIcon } from 'react-icons/ri';
 import { PiSun as ColorIcon } from 'react-icons/pi';
 import { MdOutlineHeadphones as TTSIcon } from 'react-icons/md';
+import { TbFileSearch as PageViewIcon } from 'react-icons/tb';
 import { useEnv } from '@/context/EnvContext';
 import { useReaderStore } from '@/store/readerStore';
+import { useBookDataStore } from '@/store/bookDataStore';
 import { useTranslation } from '@/hooks/useTranslation';
 import { useSidebarStore } from '@/store/sidebarStore';
 import { useResponsiveSize } from '@/hooks/useResponsiveSize';
+import { FORK_PAGE_VIEW_PANEL } from '@/utils/fork';
 import Button from '@/components/Button';
 import { Insets } from '@/types/misc';
 
@@ -40,6 +43,10 @@ export const NavigationBar: React.FC<NavigationBarProps> = ({
   const viewState = getViewState(bookKey);
   const tocIconSize = useResponsiveSize(23);
   const fontIconSize = useResponsiveSize(18);
+  const pageViewIconSize = useResponsiveSize(20);
+  const isPrePaginated = useBookDataStore(
+    (s) => s.getBookData(bookKey)?.bookDoc?.rendition?.layout === 'pre-paginated',
+  );
   const navPadding = isMobile ? `${gridInsets.bottom * 0.33 + 16}px` : '0px';
 
   return (
@@ -73,13 +80,29 @@ export const NavigationBar: React.FC<NavigationBarProps> = ({
         icon={<SliderIcon className={clsx(actionTab === 'progress' && 'text-blue-500')} />}
         onClick={() => onSetActionTab('progress')}
       />
-      <Button
-        label={_('Font & Layout')}
-        icon={
-          <FontIcon size={fontIconSize} className={clsx(actionTab === 'font' && 'text-blue-500')} />
-        }
-        onClick={() => onSetActionTab('font')}
-      />
+      {FORK_PAGE_VIEW_PANEL && isPrePaginated ? (
+        <Button
+          label={_('Page View')}
+          icon={
+            <PageViewIcon
+              size={pageViewIconSize}
+              className={clsx(actionTab === 'pageview' && 'text-blue-500')}
+            />
+          }
+          onClick={() => onSetActionTab('pageview')}
+        />
+      ) : (
+        <Button
+          label={_('Font & Layout')}
+          icon={
+            <FontIcon
+              size={fontIconSize}
+              className={clsx(actionTab === 'font' && 'text-blue-500')}
+            />
+          }
+          onClick={() => onSetActionTab('font')}
+        />
+      )}
       <Button
         label={_('Speak')}
         icon={<TTSIcon className={viewState?.ttsEnabled ? 'text-blue-500' : ''} />}
