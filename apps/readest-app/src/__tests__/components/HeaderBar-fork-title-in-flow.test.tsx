@@ -135,6 +135,8 @@ describe('HeaderBar: title between the tool groups (fork)', () => {
     expect(title.firstElementChild!.className).not.toContain('max-w-[50%]');
     expect(title.firstElementChild!.className).toContain('min-w-0');
     expect(title.firstElementChild!.className).toContain('line-clamp-1');
+    // Without it a title with no break opportunity is cut off with no ellipsis.
+    expect(title.firstElementChild!.className).toContain('break-all');
   });
 
   it('keeps the overlaid title with the flag off, as upstream', () => {
@@ -142,6 +144,7 @@ describe('HeaderBar: title between the tool groups (fork)', () => {
     const title = renderTitle();
     expect(title.className).toContain('absolute');
     expect(title.firstElementChild!.className).toContain('max-w-[50%]');
+    expect(title.firstElementChild!.className).not.toContain('break-all');
   });
 
   it('changes nothing where window buttons are shown', () => {
@@ -149,5 +152,6 @@ describe('HeaderBar: title between the tool groups (fork)', () => {
     const title = renderTitle();
     expect(title.className).not.toContain('absolute');
     expect(title.className).not.toContain('min-w-0');
+    expect(title.firstElementChild!.className).not.toContain('break-all');
   });
 });

@@ -389,7 +389,7 @@ const HeaderBar: React.FC<HeaderBarProps> = ({
             aria-hidden='true'
             className={clsx(
               'line-clamp-1 text-center text-xs font-semibold',
-              titleInFlow ? 'min-w-0' : !windowButtonVisible && 'max-w-[50%]',
+              titleInFlow ? 'min-w-0 break-all' : !windowButtonVisible && 'max-w-[50%]',
             )}
           >
             {bookTitle}
