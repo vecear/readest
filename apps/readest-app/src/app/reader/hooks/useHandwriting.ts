@@ -253,6 +253,9 @@ export function useHandwriting(bookKey: string) {
     const ro = new ResizeObserver(update);
     ro.observe(cellEl);
     const view = getView(bookKey);
+    // The view can resize inside an unchanged cell, as when room is made for the
+    // drawing dock: the page then moves, often without resizing itself.
+    if (view) ro.observe(view);
     const renderer = view?.renderer;
     for (const frame of isFixedLayout ? pageFrames(view) : []) ro.observe(frame);
     renderer?.addEventListener('scroll', update);

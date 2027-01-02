@@ -57,11 +57,20 @@ vi.mock('@/store/readerProgressStore', () => {
 
 vi.mock('@/context/EnvContext', () => ({ useEnv: () => ({ envConfig: {} }) }));
 
+const resizeObservers = new Set<{ targets: Set<Element>; callback: () => void }>();
 vi.stubGlobal(
   'ResizeObserver',
   class {
-    observe() {}
-    disconnect() {}
+    targets = new Set<Element>();
+    constructor(public callback: () => void) {
+      resizeObservers.add(this);
+    }
+    observe(el: Element) {
+      this.targets.add(el);
+    }
+    disconnect() {
+      resizeObservers.delete(this);
+    }
   },
 );
 
@@ -112,6 +121,31 @@ describe('useHandwriting after a page turn', () => {
     });
 
     await waitFor(() => expect(result.current.pageRect.left).toBe(0));
+  });
+});
+
+// The room made for the drawing dock shortens the view inside an unchanged
+// cell, which moves the page without resizing it.
+describe('useHandwriting when only the view resizes', () => {
+  it('re-measures the page, and stops watching the view on unmount', async () => {
+    const { view, frame } = mountView();
+    h.readerState.getView = () => view;
+    let frameLeft = 40;
+    vi.spyOn(frame, 'getBoundingClientRect').mockImplementation(() => rect(frameLeft));
+    const watching = () => [...resizeObservers].filter(({ targets }) => targets.has(view));
+
+    const { result, unmount } = renderHook(() => useHandwriting('book-1'));
+    act(() => result.current.containerRef(document.createElement('div')));
+    await waitFor(() => expect(result.current.pageRect.left).toBe(40));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 100)));
+    expect(watching()).toHaveLength(1);
+
+    frameLeft = 10;
+    act(() => watching().forEach(({ callback }) => callback()));
+    await waitFor(() => expect(result.current.pageRect.left).toBe(10));
+
+    unmount();
+    expect(watching()).toHaveLength(0);
   });
 });
 

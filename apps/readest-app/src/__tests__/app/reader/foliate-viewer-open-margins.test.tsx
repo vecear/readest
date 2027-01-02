@@ -3,7 +3,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import type { ComponentProps } from 'react';
 import FoliateViewer from '@/app/reader/components/FoliateViewer';
 
-const { readerState, openGate, bookDataState, attrs, viewSettings } = vi.hoisted(() => {
+const { readerState, openGate, bookDataState, attrs, viewSettings, fork } = vi.hoisted(() => {
   const viewSettings = {
     writingMode: 'auto',
     showHeader: true,
@@ -12,13 +12,15 @@ const { readerState, openGate, bookDataState, attrs, viewSettings } = vi.hoisted
     compactMarginBottomPx: 16,
   };
   return {
+    fork: { dockClearance: true },
     attrs: new Map<string, string>(),
     bookDataState: { bookData: null as unknown },
     openGate: { pending: null as Promise<void> | null, started: false },
     viewSettings,
     readerState: {
       setProgress: vi.fn(),
-      getViewState: () => ({}),
+      viewState: {} as { drawingEnabled?: boolean },
+      getViewState: () => readerState.viewState,
       getViewSettings: () => viewSettings,
       setView: () => {},
       setViewInited: () => {},
@@ -26,6 +28,12 @@ const { readerState, openGate, bookDataState, attrs, viewSettings } = vi.hoisted
   };
 });
 
+vi.mock('@/utils/fork', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/utils/fork')>()),
+  get FORK_PAGINATED_DOCK_CLEARANCE() {
+    return fork.dockClearance;
+  },
+}));
 vi.mock('@/store/readerStore', () => ({
   useReaderStore: (select: (s: typeof readerState) => unknown) => select(readerState),
 }));
@@ -129,6 +137,10 @@ afterEach(() => {
   viewSettings.showHeader = true;
   viewSettings.compactMarginTopPx = 16;
   viewSettings.compactMarginBottomPx = 16;
+  fork.dockClearance = true;
+  readerState.viewState = {};
+  bookDataState.bookData = null;
+  vi.restoreAllMocks();
   cleanup();
 });
 
@@ -210,4 +222,39 @@ it('keeps horizontal mode edge-to-edge when header is hidden (#5565)', async () 
   render(<FoliateViewer {...props(75, 59)} />);
   await waitFor(() => expect(attrs.has('margin-top')).toBe(true));
   expect(attrs.get('margin-top')).toBe('16px');
+});
+
+// Fork (FORK_PAGINATED_DOCK_CLEARANCE): a paginated fixed-layout page fills the
+// container, so the container makes room for the drawing dock while it is up.
+const dockPadding = async (isFixedLayout: boolean) => {
+  attrs.clear();
+  bookDataState.bookData = { isFixedLayout };
+  openGate.pending = Promise.resolve();
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({
+    width: 1024,
+    height: 768,
+  } as DOMRect);
+  const shown = props(0);
+  const { rerender, getByRole } = render(<FoliateViewer {...shown} />);
+  await waitFor(() => expect(attrs.has('margin-bottom')).toBe(true));
+  const padding = () => getByRole('main').style.paddingBottom;
+  const toggle = (drawingEnabled: boolean) => {
+    readerState.viewState = { drawingEnabled };
+    rerender(<FoliateViewer {...shown} contentInsets={insets(0)} />);
+    return padding();
+  };
+  return { closed: padding(), open: toggle(true), reclosed: toggle(false) };
+};
+
+it('makes room for the drawing dock under a paginated fixed-layout page', async () => {
+  expect(await dockPadding(true)).toEqual({ closed: '0px', open: '60px', reclosed: '0px' });
+});
+
+it('leaves the container alone for a paginated reflowable book', async () => {
+  expect((await dockPadding(false)).open).toBe('0px');
+});
+
+it('leaves the dock over the page with the clearance off (upstream)', async () => {
+  fork.dockClearance = false;
+  expect((await dockPadding(true)).open).toBe('0px');
 });

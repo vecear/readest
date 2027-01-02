@@ -101,7 +101,11 @@ import {
 import { getCurrentRendererLayout, useDuoPose } from '@/hooks/useDuoPose';
 import { applyRendererLayout } from '@/utils/duo';
 import { setFixedLayoutFlow } from '@/utils/rendererFlow';
-import { FORK_DISPLAY_PROFILES, FORK_VERTICAL_LAYERED_TURN } from '@/utils/fork';
+import {
+  FORK_DISPLAY_PROFILES,
+  FORK_PAGINATED_DOCK_CLEARANCE,
+  FORK_VERTICAL_LAYERED_TURN,
+} from '@/utils/fork';
 import { PROFILE_RESIZE_DEBOUNCE_MS } from '@/utils/displayProfile';
 import { applyProfileLayout } from '@/helpers/displayProfile';
 import { getLockedPanX } from '../utils/lockedPan';
@@ -147,7 +151,7 @@ import ImageContextMenu from './ImageContextMenu';
 import TableViewer from './TableViewer';
 import ExternalLinkConfirm from './ExternalLinkConfirm';
 import { getTTSMiniPlayerClearance } from '../utils/ttsMiniPlayerPosition';
-import { getDrawingDockClearance } from '../utils/drawingDock';
+import { getDrawingDockClearance, getPaginatedDockClearance } from '../utils/drawingDock';
 
 declare global {
   interface Window {
@@ -1424,7 +1428,16 @@ const FoliateViewer: React.FC<{
       );
       setScrollMargins({ top: bookData?.isFixedLayout ? 0 : scrollTop, bottom: scrollBottom });
     } else {
-      setScrollMargins({ top: 0, bottom: 0 });
+      // Fork: a fixed-layout page ignores the margins above, so the container
+      // itself ends above the drawing dock (FORK_PAGINATED_DOCK_CLEARANCE).
+      const dockClearance = FORK_PAGINATED_DOCK_CLEARANCE
+        ? getPaginatedDockClearance({
+            isFixedLayout: !!bookData?.isFixedLayout,
+            dockBottom: drawingDock?.bottom ?? null,
+            box: containerRef.current?.getBoundingClientRect() ?? null,
+          })
+        : 0;
+      setScrollMargins({ top: 0, bottom: dockClearance });
     }
     viewRef.current?.renderer.setAttribute('gap', `${viewSettings.gapPercent}%`);
     if (columnGapPx > 0) {

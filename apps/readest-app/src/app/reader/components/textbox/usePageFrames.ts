@@ -93,6 +93,9 @@ export function usePageFrames(
     ro.observe(layerEl);
     for (const { el } of frameEls()) ro.observe(el);
     const view = getView(bookKey);
+    // The view can resize inside an unchanged cell, as when room is made for the
+    // drawing dock: the page then moves, often without resizing itself.
+    if (view) ro.observe(view);
     const renderer = view?.renderer;
     renderer?.addEventListener('scroll', update);
     const mo = new MutationObserver(update);

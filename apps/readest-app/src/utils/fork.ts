@@ -256,3 +256,18 @@ export const FORK_MOBILE_BARS_EVERY_POSE = true;
  * every book, and every row in the menu.
  */
 export const FORK_PAGE_VIEW_PANEL = true;
+
+/**
+ * Drawing dock on a fixed-layout (pre-paginated) book in paginated mode: while
+ * the dock is up, the page area ends above it, as it already does in scrolled
+ * mode. A page that fills the height otherwise has its bottom strip under the
+ * dock, where nothing can be written. Only fixed-layout books get this, since
+ * reflowable text already clears the dock with its margins, and only when the
+ * shorter area still shows as many pages: with automatic spreads, near the
+ * ratio that decides between one page and two, no room is made and the dock
+ * covers the strip as before. Zoomed to other than 100%, or fitted to the
+ * width, the page does not shrink: the visible area gets shorter and its bottom
+ * strip can be scrolled to. Off, upstream behavior: the dock lies over the
+ * bottom of the page.
+ */
+export const FORK_PAGINATED_DOCK_CLEARANCE = true;
