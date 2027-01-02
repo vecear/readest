@@ -192,3 +192,12 @@ export const FORK_WEB_SEARCH_TOOL = true;
  * Off, upstream behavior.
  */
 export const FORK_KEEP_NAVIGATION_HANDLE = true;
+
+/**
+ * Selection toolbar: no Proofread tool in a fixed-layout book (PDF, CBZ).
+ * Proofread rewrites rendered text, which those books do not have, so its
+ * button could never be used there and only took up room. Only what the toolbar
+ * shows changes: the saved toolbar keeps the tool for reflowable books. Off,
+ * upstream behavior: the button is shown disabled.
+ */
+export const FORK_HIDE_UNAVAILABLE_PROOFREAD = true;

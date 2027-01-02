@@ -1,6 +1,6 @@
 import type { AnnotationToolbarItem, AnnotationToolType } from '@/types/annotator';
 import { BookFormat, FIXED_LAYOUT_FORMATS } from '@/types/book';
-import { FORK_WEB_SEARCH_TOOL } from '@/utils/fork';
+import { FORK_HIDE_UNAVAILABLE_PROOFREAD, FORK_WEB_SEARCH_TOOL } from '@/utils/fork';
 
 // Proofread rewrites the rendered text through the content transformers, which
 // every reflowable format runs (Markdown wires the same pipeline in utils/md.ts
@@ -54,6 +54,16 @@ export const DEFAULT_ANNOTATION_TOOLBAR_ITEMS: AnnotationToolType[] = [
   'tts',
   'proofread',
 ];
+
+// Readest CCL: the saved toolbar less Proofread where the book's format can't
+// run it. Any other book gets its list back as is, unset included.
+export const getAvailableToolbarItems = (
+  items: AnnotationToolbarItem[] | undefined,
+  format: BookFormat | undefined,
+): AnnotationToolbarItem[] | undefined =>
+  !FORK_HIDE_UNAVAILABLE_PROOFREAD || supportsProofread(format)
+    ? items
+    : (items ?? DEFAULT_ANNOTATION_TOOLBAR_ITEMS).filter((item) => item !== 'proofread');
 
 const isTool = (item: AnnotationToolbarItem): item is AnnotationToolType => item !== 'separator';
 

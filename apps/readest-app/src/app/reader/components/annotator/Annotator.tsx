@@ -84,6 +84,7 @@ import { AnnotationLinkType, buildAnnotationUrl } from '@/utils/deeplink';
 import { DEFAULT_NOTE_EXPORT_CONFIG } from '@/services/constants';
 import { canShareText, shareSelectedText } from '@/utils/share';
 import {
+  getAvailableToolbarItems,
   getToolbarToolTypes,
   getToolbarGroupStarts,
   getToolbarGrid,
@@ -414,13 +415,17 @@ const Annotator: React.FC<{ bookKey: string; contentInsets: Insets; gridInsets?:
   const annotPopupMaxWidth = Math.min(useResponsiveSize(300), maxWidth);
   const annotPopupToolSize = useResponsiveSize(44);
   const annotPopupSeparatorSize = useResponsiveSize(12);
-  const toolbarToolTypes = getToolbarToolTypes(
+  const toolbarItems = getAvailableToolbarItems(
     viewSettings.annotationToolbarItems,
+    bookData.book?.format,
+  );
+  const toolbarToolTypes = getToolbarToolTypes(
+    toolbarItems,
     canShare,
     isSystemDictionarySupported(),
   );
   const toolbarGroupStarts = getToolbarGroupStarts(
-    viewSettings.annotationToolbarItems,
+    toolbarItems,
     canShare,
     isSystemDictionarySupported(),
   );

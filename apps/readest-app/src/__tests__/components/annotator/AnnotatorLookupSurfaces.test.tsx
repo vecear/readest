@@ -930,6 +930,21 @@ describe('the Web Search tool (Readest CCL)', () => {
   });
 });
 
+describe('the Proofread tool (Readest CCL)', () => {
+  test.each([
+    ['PDF', true, false],
+    ['EPUB', false, true],
+  ])('in a %s book: fixed layout %s, shown %s', async (format, isFixedLayout, shown) => {
+    h.book = { ...h.book, format, isFixedLayout };
+    h.viewSettings.annotationToolbarItems = ['copy', 'proofread'];
+    render(<Annotator bookKey='book-1' contentInsets={{ top: 0, right: 0, bottom: 0, left: 0 }} />);
+    await selectText('serendipity');
+
+    expect(screen.getByRole('button', { name: 'Copy' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Proofread' }) !== null).toBe(shown);
+  });
+});
+
 describe('the Add to Vocabulary tool', () => {
   test('saves the word with its sentence, opens no lookup and dismisses the toolbar', async () => {
     // An explicit add saves even with lookup saving off.
