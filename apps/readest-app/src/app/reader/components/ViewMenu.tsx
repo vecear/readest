@@ -29,32 +29,34 @@ import { useAuth } from '@/context/AuthContext';
 import { useThemeStore } from '@/store/themeStore';
 import { useReaderStore } from '@/store/readerStore';
 import { useBookConfig, useBookData } from '@/store/bookDataStore';
-import { setRendererFlow } from '@/utils/rendererFlow';
 import { useSettingsStore } from '@/store/settingsStore';
 import { useTranslation } from '@/hooks/useTranslation';
 import { useCloudSyncStatus } from '@/hooks/useCloudSyncStatus';
-import { getStyles } from '@/utils/style';
 import { navigateToLogin } from '@/utils/nav';
 import { getScrollGapAttr } from '@/utils/webtoon';
-import { applyPageTurnAttributes } from '@/app/reader/hooks/useCapturedTurn';
 import { eventDispatcher } from '@/utils/event';
-import { getCurrentRendererLayout, useDuoPose } from '@/hooks/useDuoPose';
+import { useDuoPose } from '@/hooks/useDuoPose';
 import { nextThemeMode } from '@/utils/ambientLight';
 import { saveViewSettings } from '@/helpers/settings';
 import { canToggleFullScreen, toggleFullScreen } from '@/utils/window';
 import { setCoverSpread } from '@/utils/spread';
-import {
-  FORK_DISABLE_READEST_ACCOUNT,
-  FORK_DISPLAY_PROFILES,
-  FORK_WRITING_MODE_TOGGLE,
-} from '@/utils/fork';
+import { FORK_DISABLE_READEST_ACCOUNT, FORK_WRITING_MODE_TOGGLE } from '@/utils/fork';
 import {
   applyWritingMode,
   getToggledWritingMode,
   isVerticalText,
   mightBeVerticalBook,
 } from '@/app/reader/utils/writingMode';
-import { rememberProfileLayout } from '@/helpers/displayProfile';
+import {
+  applyContrast,
+  applyLockHorizontalPan,
+  applyScrolledDirection,
+  applyScrolledMode,
+  applySpreadMode,
+  applyZoomLevel,
+  applyZoomMode,
+  type FixedLayoutViewContext,
+} from '@/app/reader/utils/fixedLayoutView';
 import MenuItem from '@/components/MenuItem';
 import Menu from '@/components/Menu';
 
@@ -217,42 +219,25 @@ const ViewMenu: React.FC<ViewMenuProps> = ({
     });
   };
 
+  const viewContext = (): FixedLayoutViewContext => ({
+    envConfig,
+    bookKey,
+    view: getView(bookKey),
+    viewSettings,
+    isFixedLayout: !!bookData?.isFixedLayout,
+    isPrePaginated: bookData?.bookDoc?.rendition?.layout === 'pre-paginated',
+    setViewSettings,
+  });
+
   useEffect(() => {
-    if (scrolledDirection === (viewSettings.scrolledDirection ?? 'vertical')) return;
-    viewSettings.scrolledDirection = scrolledDirection;
-    getView(bookKey)?.renderer.setAttribute('scroll-direction', scrolledDirection);
-    setViewSettings(bookKey, viewSettings);
-    saveViewSettings(envConfig, bookKey, 'scrolledDirection', scrolledDirection, true, false);
+    applyScrolledDirection(viewContext(), scrolledDirection);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scrolledDirection]);
 
   useEffect(() => {
     if (isScrolledMode === viewSettings!.scrolled) return;
-    if (FORK_DISPLAY_PROFILES)
-      void rememberProfileLayout(envConfig, bookKey, { scrolled: isScrolledMode });
-    viewSettings!.scrolled = isScrolledMode;
+    applyScrolledMode(viewContext(), isScrolledMode);
     if (!isScrolledMode && webtoonMode) setWebtoonMode(false);
-    const flowView = getView(bookKey);
-    if (flowView)
-      setRendererFlow(
-        flowView.renderer,
-        isScrolledMode ? 'scrolled' : 'paginated',
-        !!bookData?.isFixedLayout,
-        getCurrentRendererLayout(viewSettings!).spreadMode,
-      );
-    getView(bookKey)?.renderer.setAttribute(
-      'max-inline-size',
-      `${getCurrentRendererLayout(viewSettings!).maxInlineSize}px`,
-    );
-    getView(bookKey)?.renderer.setStyles?.(getStyles(viewSettings!));
-    // `scrolled` decides which engine owns a swipe: leaving it stale keeps the
-    // paginator's `turn-style` / cleared `no-swipe` from scroll flow, so the
-    // paginator animates the swipe itself while the touch interceptor — which
-    // recomputes eligibility live — runs a captured turn over the top, and
-    // three pages slide at once.
-    const view = getView(bookKey);
-    if (view) applyPageTurnAttributes(view, viewSettings!, !!bookData?.isFixedLayout);
-    setViewSettings(bookKey, viewSettings!);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isScrolledMode]);
 
@@ -276,11 +261,7 @@ const ViewMenu: React.FC<ViewMenuProps> = ({
   }, [webtoonMode]);
 
   useEffect(() => {
-    if (lockHorizontalPan === (viewSettings.lockHorizontalPan ?? false)) return;
-    viewSettings.lockHorizontalPan = lockHorizontalPan;
-    getView(bookKey)?.renderer.toggleAttribute('lock-pan-x', lockHorizontalPan);
-    setViewSettings(bookKey, viewSettings);
-    saveViewSettings(envConfig, bookKey, 'lockHorizontalPan', lockHorizontalPan, true, false);
+    applyLockHorizontalPan(viewContext(), lockHorizontalPan);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lockHorizontalPan]);
 
@@ -290,17 +271,12 @@ const ViewMenu: React.FC<ViewMenuProps> = ({
   }, [viewSettings.zoomLevel]);
 
   useEffect(() => {
-    if (zoomLevel === viewSettings.zoomLevel) return;
-    saveViewSettings(envConfig, bookKey, 'zoomLevel', zoomLevel, true, true);
-    if (bookData.bookDoc?.rendition?.layout === 'pre-paginated') {
-      getView(bookKey)?.renderer.setAttribute('scale-factor', zoomLevel);
-    }
+    applyZoomLevel(viewContext(), zoomLevel);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [zoomLevel]);
 
   useEffect(() => {
-    if (contrast === viewSettings.contrast) return;
-    saveViewSettings(envConfig, bookKey, 'contrast', contrast, true, true);
+    applyContrast(viewContext(), contrast);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [contrast]);
 
@@ -311,21 +287,12 @@ const ViewMenu: React.FC<ViewMenuProps> = ({
   }, [applyThemeToPDF]);
 
   useEffect(() => {
-    if (zoomMode === viewSettings.zoomMode) return;
-    viewSettings.zoomMode = zoomMode;
-    getView(bookKey)?.renderer.setAttribute('zoom', zoomMode);
-    setViewSettings(bookKey, viewSettings);
-    saveViewSettings(envConfig, bookKey, 'zoomMode', zoomMode, true, false);
+    applyZoomMode(viewContext(), zoomMode);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [zoomMode]);
 
   useEffect(() => {
-    if (spreadMode === viewSettings.spreadMode) return;
-    if (FORK_DISPLAY_PROFILES) void rememberProfileLayout(envConfig, bookKey, { spreadMode });
-    viewSettings.spreadMode = spreadMode;
-    getView(bookKey)?.renderer.setAttribute('spread', spreadMode);
-    setViewSettings(bookKey, viewSettings);
-    saveViewSettings(envConfig, bookKey, 'spreadMode', spreadMode, true, false);
+    applySpreadMode(viewContext(), spreadMode);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [spreadMode]);
 
